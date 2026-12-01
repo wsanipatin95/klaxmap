@@ -42,3 +42,9 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
+
+# Respaldos y papelera local (no van al repositorio)
+_to_delete/
+*.bak_*
+
+_to_delete/
