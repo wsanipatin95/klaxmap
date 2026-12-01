@@ -22,6 +22,12 @@ import { areaDs, stats, Stat } from '../shared/charts';
         @if (!oltFuera()) {
           <button class="btn ghost" (click)="oltSystem()" [disabled]="busy()"
                   title="Leer la temperatura por tarjeta de la OLT."><i class="pi pi-chart-line"></i> Estado OLT</button>
+          @if (port) {
+            <button class="btn" (click)="actualizarPuerto()" [disabled]="leyendoPuerto()"
+                    title="Lee AHORA por SNMP la potencia de todas las ONU del puerto {{ port }} (sin esperar el barrido automático).">
+              <i class="pi pi-refresh" [class.pi-spin]="leyendoPuerto()"></i> {{ leyendoPuerto() ? 'Leyendo puerto…' : 'Actualizar ahora' }}
+            </button>
+          }
           <button class="btn ghost" (click)="verificar()"
                   title="Confirma que los datos mostrados se recolectaron de verdad: cuántas ONU, con señal, y cuántas cruzaron con contratos del ERP."><i class="pi pi-check"></i> Verificar datos</button>
         }
@@ -44,7 +50,7 @@ import { areaDs, stats, Stat } from '../shared/charts';
         <span style="color:var(--green)">Online: <b>{{ online() }}</b></span>
         <span style="color:var(--muted)">Offline: <b>{{ offline() }}</b></span>
         <span style="color:var(--red)">LOS: <b>{{ los() }}</b></span>
-        <span [style.color]="potStale() ? '#d97706' : 'var(--muted)'" title="Última lectura de potencias por SNMP. Si queda vieja, activá el barrido periódico de esta OLT en Equipos.">Potencias: <b>{{ potFreshTxt() }}</b> <span class="st" [class.warn]="potStale()" [class.up]="!potStale()"></span></span>
+        <span [style.color]="potStale() ? '#d97706' : 'var(--muted)'" title="Última lectura de potencias por SNMP. La tabla se relee sola cada 30 s; el barrido de la OLT corre según su intervalo en Equipos (60 s por defecto). Para leer YA un puerto use «Actualizar ahora».">Potencias: <b>{{ potFreshTxt() }}</b> <span class="st" [class.warn]="potStale()" [class.up]="!potStale()"></span></span>
       </span>
     </div>
 
@@ -840,6 +846,26 @@ export class ClientesOnu implements OnDestroy {
     if (t >= 55) return 'var(--red)';
     if (t >= 45) return 'var(--amber)';
     return 'var(--green)';
+  }
+
+  /** «Actualizar ahora»: lee en vivo por SNMP la potencia de las ONU del puerto elegido. */
+  leyendoPuerto = signal(false);
+  actualizarPuerto() {
+    if (!this.oltId || !this.port || this.oltFuera() || this.leyendoPuerto()) return;
+    this.leyendoPuerto.set(true);
+    this.api.ztePortRefresh(this.oltId, this.port).subscribe({
+      next: (r: any) => {
+        this.leyendoPuerto.set(false);
+        const d = r?.data || {};
+        if (r?.codigo === 0) this.flash(`${r.mensaje || 'Puerto leído.'}${d.segundos != null ? ' (' + d.segundos + ' s)' : ''}`, 6000);
+        else this.flash(r?.mensaje || 'No se pudo leer el puerto.', 9000);
+        this.loadOnus();
+      },
+      error: (e: any) => {
+        this.leyendoPuerto.set(false);
+        this.flash(e?.error?.mensaje || e?.message || 'No se pudo leer el puerto.', 9000);
+      },
+    });
   }
 
   /** Confirmador: valida que lo mostrado se recolectó de verdad y cuánto cruzó con el ERP. */

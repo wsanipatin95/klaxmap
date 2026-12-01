@@ -34,6 +34,20 @@ export class OmniEmbed {
   /** Última acción ejecutada desde la botonera de Omni (Reconectar, Reiniciar ONU…). */
   accion = signal<{ accion: string; ok: boolean; mensaje: string; n: number } | null>(null);
   private nAccion = 0;
+  /** «Anotar en el ticket» desde la ficha técnica de Omni: texto para Diagnóstico/Nota. */
+  anotar = signal<{ texto: string; n: number } | null>(null);
+  private nAnotar = 0;
+  private esperaChat: any = null;
+
+  /** Si el iframe del chat no contesta en 20 s, se muestra el motivo (con Reintentar) en vez de girar para siempre. */
+  private esperar(base: string) {
+    clearTimeout(this.esperaChat);
+    this.esperaChat = setTimeout(() => {
+      if (this.chatEstado() !== 'cargando') return;
+      this.chatEstado.set('error');
+      this.chatError.set('Omni no respondió (' + base + '). Revise que Omni esté levantado (frontend y backend).');
+    }, 20000);
+  }
 
   static numero(n: string): string {
     let d = ('' + (n || '')).replace(/[^0-9]/g, '');
@@ -76,9 +90,13 @@ export class OmniEmbed {
         .catch((e) => frame.contentWindow?.postMessage({ kxOmni: 'code-error', mensaje: e?.message || 'No se pudo generar el acceso.' }, this.origin || '*'));
       return;
     }
+    if ((tipo === 'chat' || tipo === 'ficha') && d.kxOmni === 'anotar' && d.texto) {
+      this.anotar.set({ texto: String(d.texto).slice(0, 1500), n: ++this.nAnotar });
+      return;
+    }
     if (tipo === 'ficha') return; // la ficha del cliente solo necesita el code
     if (tipo === 'chat') {
-      if (d.kxOmni === 'ready') this.chatEstado.set('listo');
+      if (d.kxOmni === 'ready') { clearTimeout(this.esperaChat); this.chatEstado.set('listo'); }
       if (d.kxOmni === 'error') { this.chatEstado.set('error'); this.chatError.set(d.mensaje || 'No se pudo abrir el chat.'); }
       if (d.kxOmni === 'contactar') this.pideContactar.update((n) => n + 1);
       if (d.kxOmni === 'sin-chat') this.sinChat.set(true);
@@ -167,6 +185,7 @@ export class OmniEmbed {
     const t = (texto || '').trim();
     if (t) destino += '&texto=' + encodeURIComponent(t.substring(0, 900));
     const base = await this.resolver();
+    if (vista !== 'ficha') this.esperar(base);
     return base + '/softphone?to=' + encodeURIComponent(destino) + '&parent=' + encodeURIComponent(location.origin);
   }
 
@@ -182,6 +201,7 @@ export class OmniEmbed {
     const tels = numeros.map((n) => OmniEmbed.numero(n)).filter(Boolean).join(',');
     const destino = '/bandeja?existente=1&contratoId=' + encodeURIComponent(String(contrato || '')) + '&tels=' + encodeURIComponent(tels) + '&vista=completa';
     const base = await this.resolver();
+    this.esperar(base);
     return base + '/softphone?to=' + encodeURIComponent(destino) + '&parent=' + encodeURIComponent(location.origin);
   }
 }

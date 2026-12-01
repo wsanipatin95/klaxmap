@@ -210,6 +210,8 @@ export class NocApi {
   zteVerificacion(id: number): Observable<any> { return this.http.get<ApiEnvelope<any>>(`${API}/zte/olts/${id}/verificacion`).pipe(map(unwrap)); }
   zteCollectFull(id: number, port: string): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/zte/olts/${id}/collect-full?port=${port}`, {}).pipe(map(unwrap)); }
   zteCollectSnmp(id: number): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/zte/olts/${id}/collect-snmp`, {}).pipe(map(unwrap)); }
+  /** Lee en vivo (SNMP) la potencia de todas las ONU de un puerto PON. Devuelve el envelope completo (mensaje + data). */
+  ztePortRefresh(id: number, port: string): Observable<ApiEnvelope<any>> { return this.http.post<ApiEnvelope<any>>(`${API}/zte/olts/${id}/port-refresh?port=${encodeURIComponent(port)}`, {}); }
   zteSnmpStatus(id: number): Observable<any> { return this.http.get<ApiEnvelope<any>>(`${API}/zte/olts/${id}/snmp-status`).pipe(map(unwrap)); }
   zteEnrich(id: number, force = false): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/zte/olts/${id}/enrich?force=${force}`, {}).pipe(map(unwrap)); }
   zteEnrichStatus(id: number): Observable<any> { return this.http.get<ApiEnvelope<any>>(`${API}/zte/olts/${id}/enrich-status`).pipe(map(unwrap)); }

@@ -61,6 +61,25 @@ export class SoportePanel implements OnInit, OnDestroy {
       });
     });
   });
+  /**
+   * «Anotar en el ticket» (ficha técnica de Omni): el resumen cae en Diagnóstico si ya se contactó
+   * al cliente y hay diagnósticos para elegir; si no, en Nota. El agente lo revisa y guarda.
+   */
+  private ultimoAnotar = this.omni.anotar()?.n ?? 0;
+  private readonly _anotarOmni = effect(() => {
+    const a = this.omni.anotar();
+    if (!a || a.n === this.ultimoAnotar) return;
+    this.ultimoAnotar = a.n;
+    untracked(() => {
+      if (!this.tk()) return;
+      const m: Modo = this.contactado() && this.diagnosticos().length ? 'diagnostico' : 'nota';
+      const previo = this.modo() === m ? this.obs.trim() : '';
+      if (this.modo() !== m) this.cambiarModo(m);
+      const max = this.maxObs() || 1500;
+      this.obs = ((previo ? previo + '\n' : '') + a.texto).slice(0, max);
+      this.toast.success('Resumen pegado en ' + (m === 'diagnostico' ? 'Diagnóstico' : 'Nota'), 'Revísalo y guárdalo.');
+    });
+  });
   private readonly _pideContactar = effect(() => {
     if (this.omni.pideContactar() > 0) untracked(() => { if (this.tk() && this.enAtencion()) this.contactarAbierto.set(true); });
   });

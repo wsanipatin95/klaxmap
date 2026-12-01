@@ -32,7 +32,7 @@ import { NocNotify } from '../services/noc-notify';
           <div class="ch bar">
             <span>Routers registrados <span class="cnt">{{ filtered().length }}</span></span>
             <input class="search" [(ngModel)]="q" placeholder="Buscar cliente, contrato, serie, marca, IP, MAC…">
-            <span class="live" title="La lista se actualiza sola cada 8 s"><i class="pi pi-circle-fill" style="font-size:7px"></i> En vivo</span>
+            <span class="live" title="La lista se actualiza sola cada 30 s (con lo que el NOC ya tiene; no consulta a los routers)"><i class="pi pi-circle-fill" style="font-size:7px"></i> En vivo</span>
           </div>
 
           @if (filtered().length) {
@@ -134,6 +134,13 @@ import { NocNotify } from '../services/noc-notify';
               <div class="msec" style="margin-top:14px">Sesión y Connection Request</div>
               <label class="chk" title="Routers que no devuelven la cookie: se emparejan por su IP pública si es la única en ese momento. Solo permite LECTURAS; las escrituras nunca van por este camino.">
                 <input type="checkbox" [(ngModel)]="cfg.correlacion_ip_debil"> Emparejar por IP a los routers sin cookie (solo lecturas)</label>
+              <label class="chk" title="El NOC le pone a cada router su propio usuario y clave de Connection Request, para poder llamarlo al instante.">
+                <input type="checkbox" [(ngModel)]="cfg.connreq_gestionar"> Poner la clave de llamada del NOC en cada router</label>
+              <label class="chk" title="El NOC le pone a cada router el 'Intervalo Inform' de arriba (una vez por router), para que no se quede con el de fábrica (algunos traen 1 hora o más).">
+                <input type="checkbox" [(ngModel)]="cfg.inform_empujar"> Poner el intervalo de reporte en cada router</label>
+              <div title="Redes de los routers (CIDR) a las que el NOC llega por la VPN con el núcleo. Esos routers se llaman al instante aunque estén detrás del CGNAT. Vacío = no hay VPN.">
+                <label class="lbl">Redes alcanzables por VPN (llamada al instante)</label>
+                <input class="inp" [(ngModel)]="cfg.connreq_redes_vpn" placeholder="ej. 10.16.0.0/16, 100.64.0.0/10"></div>
               <div class="grid2">
                 <div title="Vacío = cualquier puerto menos los de servicios (22, 5432, 8085...)."><label class="lbl">Puertos permitidos del Connection Request</label>
                   <input class="inp" [(ngModel)]="cfg.connreq_puertos" placeholder="ej. 7547, 30005, 58000"></div>
@@ -868,7 +875,18 @@ export class AcsConfig implements OnInit, OnDestroy {
   private timer: any = null;
 
   ngOnInit() { this.load(); this.loadDevices(); this.timer = setInterval(() => this.tick(), 8000); }
-  private tick() { this.loadDevices(); const d = this.selDevice(); if (d && d.contrato) { this.loadTareas(d.contrato); this.loadBandas(d.contrato); if (this.hostsOpen()) this.loadHosts(d.contrato); } }
+  /**
+   * Cada 8 s. Nada de esto le pregunta a los routers: lee lo que el NOC ya tiene guardado.
+   * - Con la ficha abierta: sus tareas, redes y conectados (para ver el resultado en vivo).
+   * - La lista de routers: cada 30 s (no cada 8), y nada si la pestaña está oculta.
+   */
+  private vueltas = 0;
+  private tick() {
+    if (typeof document !== 'undefined' && document.hidden) return;
+    const d = this.selDevice();
+    if (d && d.contrato) { this.loadTareas(d.contrato); this.loadBandas(d.contrato); if (this.hostsOpen()) this.loadHosts(d.contrato); }
+    if (++this.vueltas % 4 === 0) this.loadDevices();
+  }
   loadTareas(contrato: string) { this.api.acsTareas(contrato).subscribe({ next: (t) => this.tareas.set(t || []), error: () => {} }); }
   toggleHosts(d: any) { const o = !this.hostsOpen(); this.hostsOpen.set(o); if (o && d.contrato) { this.loadHosts(d.contrato); this.leerHosts(d); } }
   loadHosts(contrato: string) { this.api.acsHosts(contrato).subscribe({ next: (r) => { try { this.hosts.set(r && r.hostsJson ? JSON.parse(r.hostsJson) : []); } catch { this.hosts.set([]); } }, error: () => this.hosts.set([]) }); }
@@ -1054,12 +1072,17 @@ export class AcsConfig implements OnInit, OnDestroy {
   }
   nOnline(): number { return this.devices().filter((d) => this.dOnline(d)).length; }
   nSinContrato(): number { return this.devices().filter((d) => !d.contrato).length; }
-  nConnReq(): number { return this.devices().filter((d) => d.hasConnReq).length; }
+  nConnReq(): number { return this.devices().filter((d) => d.hasConnReq && !d.cgnat).length; }
 
+  /**
+   * En línea = se reportó en los últimos 30 min (el NOC les pone reporte cada 5 min; se toleran
+   * varios perdidos y los que aún traen el intervalo de fábrica). Antes bastaba status='online', que nunca se apagaba: un router
+   * sin reportar hace 37 días seguía saliendo "En línea".
+   */
   dOnline(d: any): boolean {
-    if (String(d?.status || '').toLowerCase() === 'online') return true;
     const t = this.tms(d?.lastInformAt);
-    return t > 0 && (Date.now() - t) < 300000;
+    if (t > 0) return (Date.now() - t) < 30 * 60000;
+    return String(d?.status || '').toLowerCase() === 'online';
   }
   private tms(v: any): number { if (!v) return 0; const t = new Date(v).getTime(); return isNaN(t) ? 0 : t; }
   rel(v: any): string {
