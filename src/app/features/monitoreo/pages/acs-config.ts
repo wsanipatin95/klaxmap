@@ -23,43 +23,57 @@ import { NocNotify } from '../services/noc-notify';
       @if (tab() === 'panel') {
         <div class="kpis">
           <div class="kpi"><div class="kn">{{ devices().length }}</div><div class="kl">Routers</div></div>
-          <div class="kpi ok"><div class="kn">{{ nOnline() }}</div><div class="kl">Online</div></div>
+          <div class="kpi ok"><div class="kn">{{ nOnline() }}</div><div class="kl">En línea</div></div>
           <div class="kpi warn"><div class="kn">{{ nSinContrato() }}</div><div class="kl">Sin contrato</div></div>
-          <div class="kpi"><div class="kn">{{ nConnReq() }}</div><div class="kl">Con ConnReq</div></div>
+          <div class="kpi"><div class="kn">{{ nConnReq() }}</div><div class="kl">Llamada al instante</div></div>
         </div>
 
         <div class="card">
           <div class="ch bar">
             <span>Routers registrados <span class="cnt">{{ filtered().length }}</span></span>
-            <input class="search" [(ngModel)]="q" placeholder="Buscar serie, contrato, marca, IP, MAC…">
+            <input class="search" [(ngModel)]="q" placeholder="Buscar cliente, contrato, serie, marca, IP, MAC…">
             <span class="live" title="La lista se actualiza sola cada 8 s"><i class="pi pi-circle-fill" style="font-size:7px"></i> En vivo</span>
           </div>
 
           @if (filtered().length) {
             <div class="tw">
-              <table>
+              <table class="rt">
                 <thead><tr>
-                  <th>Estado</th><th>Equipo</th><th>Serie</th><th>Contrato</th>
-                  <th>IP cliente</th><th>IP KLAX</th><th>Firmware</th><th>Modelo</th><th>WiFi</th><th>Último Inform</th><th>ConnReq</th><th></th>
+                  <th>Equipo</th><th>Cliente</th><th>Red WiFi</th><th>Estado</th><th>Firmware</th><th class="c">Llamada</th><th></th>
                 </tr></thead>
                 <tbody>
                   @for (d of filtered(); track d.id) {
                     <tr class="drow click" (click)="openModal(d)">
-                      <td><span class="st" [class.on]="dOnline(d)"></span><span class="rel">{{ rel(d.lastInformAt) }}</span></td>
-                      <td><b>{{ d.manufacturer || '—' }}</b> <span class="mut">{{ d.modelName || d.productClass || '' }}</span></td>
-                      <td class="mono">{{ d.serialNumber || '—' }}</td>
                       <td>
-                        @if (d.contrato) { <span class="mono">{{ d.contrato }}</span> }
-                        @else { <span class="tagw">sin contrato</span> }
+                        <div class="eq">
+                          <span class="eq-ic" [class.on]="dOnline(d)"><i class="pi pi-wifi"></i></span>
+                          <div class="eq-tx">
+                            <div class="eq-n">{{ marca(d.manufacturer) }} <span>{{ d.modelName || d.productClass || '' }}</span></div>
+                            <div class="eq-s mono">{{ d.serialNumber || '—' }}</div>
+                          </div>
+                        </div>
                       </td>
-                      <td class="mono">{{ d.ipCliente || '—' }}</td>
-                      <td class="mono">{{ d.ipKlax || '—' }}</td>
-                      <td class="mono sm">{{ d.softwareVersion || '—' }}</td>
-                      <td><span class="tag">{{ d.dataModel || '—' }}</span></td>
-                      <td class="sm mono">{{ d.ssid || '—' }}</td>
-                      <td class="sm" [title]="d.lastInformAt || ''">{{ abs(d.lastInformAt) }}</td>
-                      <td>@if (d.hasConnReq) { <span class="ok-dot"><i class="pi pi-check"></i></span> } @else { <span class="mut">—</span> }</td>
-                      <td class="go">›</td>
+                      <td>
+                        @if (d.contrato) {
+                          @if (d.cliente) { <div class="cl-nm" [title]="d.cliente">{{ d.cliente }}</div> }
+                          <div class="cl-s">Contrato <b class="mono">{{ d.contrato }}</b>@if (d.ipKlax || d.ipCliente) { <span class="mono"> · {{ d.ipKlax || d.ipCliente }}</span> }</div>
+                        } @else { <span class="tagw">Sin contrato</span> }
+                      </td>
+                      <td><span class="ssid" [title]="d.ssid || ''">{{ d.ssid || '—' }}</span></td>
+                      <td>
+                        <span class="es" [class.on]="dOnline(d)"><i></i>{{ dOnline(d) ? 'En línea' : 'Sin conexión' }}</span>
+                        <div class="es-s" [title]="abs(d.lastInformAt)">{{ rel(d.lastInformAt) }}</div>
+                      </td>
+                      <td>
+                        <div class="fw" [title]="d.softwareVersion || ''">{{ fwCorto(d.softwareVersion) }}</div>
+                        <span class="tag">{{ d.dataModel || '—' }}</span>
+                      </td>
+                      <td class="c">
+                        @if (d.hasConnReq && !d.cgnat) { <span class="cr ok" title="El NOC puede llamar al router al instante"><i class="pi pi-bolt"></i></span> }
+                        @else if (d.hasConnReq) { <span class="cr" title="Detrás de CGNAT: espera el reporte del router"><i class="pi pi-clock"></i></span> }
+                        @else { <span class="mut">—</span> }
+                      </td>
+                      <td class="go"><i class="pi pi-angle-right"></i></td>
                     </tr>
                   }
                 </tbody>
@@ -170,6 +184,7 @@ import { NocNotify } from '../services/noc-notify';
               <div class="rx-name">{{ d.manufacturer || 'Router' }} <span>{{ d.modelName || d.productClass || '' }}</span></div>
               <div class="rx-sub">
                 <span class="mono">{{ d.serialNumber || '—' }}</span>
+                @if (d.cliente) { <span class="dot">·</span> <b>{{ d.cliente }}</b> }
                 @if (d.contrato) { <span class="dot">·</span> Contrato <b class="mono">{{ d.contrato }}</b> }
                 <span class="dot">·</span> Visto {{ rel(d.lastInformAt) }}
               </div>
@@ -207,7 +222,13 @@ import { NocNotify } from '../services/noc-notify';
                   @if (r.cls === 'run' || r.cls === 'wait') { <div class="rbar"><span></span></div> }
                 </div>
               }
-              @if (leyendo()) { <div class="vivo"><i class="pi pi-spin pi-spinner"></i> Leyendo del router en vivo…</div> }
+              @if (leyendo()) {
+                @if (vivoAviso(); as av) {
+                  <div class="espera"><i class="pi pi-clock"></i><div><b>Esperando al router</b><span>{{ av }}</span></div></div>
+                } @else {
+                  <div class="vivo"><i class="pi pi-spin pi-spinner"></i> Leyendo del router en vivo…</div>
+                }
+              }
 
               <section class="rx-sec">
                 <div class="rx-sh"><h4>Redes WiFi</h4>
@@ -237,7 +258,7 @@ import { NocNotify } from '../services/noc-notify';
                         <button (click)="abrirClave(b.banda)"><i class="pi pi-key"></i> Clave</button>
                         <button (click)="abrirCanal(b.banda)"><i class="pi pi-sliders-h"></i> Canal</button>
                         @if ((b.anchoOpciones?.length || 0) > 0 || (b.potenciaOpciones?.length || 0) > 0) {
-                          <button (click)="abrirRadio(b)"><i class="pi pi-chart-bar"></i> Ancho y potencia</button>
+                          <button (click)="abrirRadio(b)" title="Ancho de canal y potencia de transmisión"><i class="pi pi-chart-bar"></i> Potencia</button>
                         }
                       </div>
                     </div>
@@ -256,12 +277,12 @@ import { NocNotify } from '../services/noc-notify';
                     <thead><tr><th>Equipo</th><th>IP</th><th>Conexión</th><th>Señal</th></tr></thead>
                     <tbody>
                       @for (h of hosts(); track h.mac) {
-                        <tr [class.off]="!(h.active === 'true' || h.active === '1')">
+                        <tr [class.off]="h.active === 'false' || h.active === '0'">
                           <td><div class="hn">{{ h.name || 'Sin nombre' }}</div><div class="hm mono">{{ h.mac || '—' }}</div></td>
                           <td class="mono">{{ h.ip || '—' }}</td>
-                          <td><span class="ifc" [class.cab]="h.iface === 'Cable'"><i class="pi" [class.pi-wifi]="h.iface !== 'Cable'" [class.pi-server]="h.iface === 'Cable'"></i> {{ ifaceTxt(h.iface) }}</span></td>
+                          <td>@if (h.iface) { <span class="ifc" [class.cab]="h.iface === 'Cable'"><i class="pi" [class.pi-wifi]="h.iface !== 'Cable'" [class.pi-server]="h.iface === 'Cable'"></i> {{ ifaceTxt(h.iface) }}</span> } @else { <span class="mut">—</span> }</td>
                           <td>
-                            @if (senalNivel(h.signal); as nv) {
+                            @if (senalNivel(h.iface === 'Cable' ? null : h.signal); as nv) {
                               <span class="sig" [class]="'sig n' + nv" [title]="senalTxt(h.signal)">
                                 <span class="bars"><i></i><i></i><i></i><i></i></span> {{ senalTxt(h.signal) }}
                               </span>
@@ -529,6 +550,29 @@ import { NocNotify } from '../services/noc-notify';
     .ok-dot { color:#16a34a; font-weight:800; }
     .go { color:var(--mut); font-size:18px; font-weight:700; text-align:right; }
 
+    table.rt tbody td { padding:11px 14px; }
+    table.rt thead th { padding:10px 14px; }
+    table.rt th.c, table.rt td.c { text-align:center; }
+    .eq { display:flex; align-items:center; gap:11px; min-width:200px; }
+    .eq-ic { width:34px; height:34px; border-radius:10px; display:grid; place-items:center; background:#f3f1f6; color:#a8a1b3; flex:none; font-size:14px; }
+    .eq-ic.on { background:#f6e9f3; color:var(--pri); }
+    .eq-tx { min-width:0; }
+    .eq-n { font-weight:800; font-size:13px; white-space:nowrap; }
+    .eq-n span { font-weight:600; color:#6b6577; }
+    .eq-s, .cl-s, .es-s { font-size:11.5px; color:var(--mut); margin-top:2px; white-space:nowrap; }
+    .cl-nm { font-weight:700; font-size:12.5px; max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .cl-s b { color:var(--ink); }
+    .cl-n { font-size:12.5px; color:#6b6577; white-space:nowrap; }
+    .cl-n b { color:var(--ink); }
+    .ssid { display:inline-block; max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; vertical-align:middle; }
+    .es { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700; color:#6b6577; white-space:nowrap; }
+    .es i { width:7px; height:7px; border-radius:50%; background:#a8a1b3; }
+    .es.on { color:#166534; } .es.on i { background:#16a34a; box-shadow:0 0 0 3px rgba(22,163,74,.15); }
+    .fw { font-size:12px; max-width:170px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-bottom:3px; }
+    .cr { display:inline-grid; place-items:center; width:26px; height:26px; border-radius:8px; background:#f3f1f6; color:#8a8296; font-size:12px; }
+    .cr.ok { background:#ecfdf3; color:#16a34a; }
+    .go i { font-size:13px; color:#b8b1c2; }
+    .drow:hover .go i { color:var(--pri); }
     .empty { padding:26px 16px; text-align:center; color:var(--mut); font-size:13px; }
 
     /* Modal */
@@ -550,6 +594,10 @@ import { NocNotify } from '../services/noc-notify';
     .dgrid b { font-size:13px; margin-top:2px; }
     .msec { font-size:11px; font-weight:700; color:var(--mut); text-transform:uppercase; letter-spacing:.4px; margin:18px 0 9px; padding-top:14px; border-top:1px solid var(--line); }
     .dacts { display:flex; gap:8px; flex-wrap:wrap; }
+    .espera { display:flex; gap:10px; align-items:flex-start; font-size:12.5px; color:#92400e; background:#fffbeb; border:1px solid #fcd34d; border-radius:10px; padding:9px 12px; margin-bottom:12px; }
+    .espera i { margin-top:2px; }
+    .espera div { display:flex; flex-direction:column; gap:2px; }
+    .espera b { font-size:12.5px; }
     .vivo { font-size:12.5px; color:#1e40af; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:6px 10px; margin-bottom:10px; display:flex; gap:6px; align-items:center; }
     .bandas { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; margin-bottom:12px; }
     .banda { border:1px solid var(--bd, #e5e7eb); border-radius:10px; padding:10px 12px; display:flex; flex-direction:column; gap:6px; }
@@ -589,7 +637,14 @@ import { NocNotify } from '../services/noc-notify';
     .htab th { text-align:left; color:var(--mut); font-weight:700; font-size:10.5px; text-transform:uppercase; letter-spacing:.3px; padding:5px 8px; border-bottom:1px solid var(--line); white-space:nowrap; }
     .htab td { padding:5px 8px; border-bottom:1px solid #f4f1f7; }
     /* Ficha del router (rediseño) */
-    .acsmd.rx { max-width:780px; border-radius:16px; }
+    .acsmd.rx { max-width:780px; border-radius:16px; display:flex; flex-direction:column; overflow:hidden; }
+    .acsmd.rx .rx-hd, .acsmd.rx .rx-tools { position:static; flex:none; }
+    .acsmd.rx .rx-mb { flex:1; overflow-y:auto; overscroll-behavior:contain; }
+    .rx-mb, .acsmd2 .mb { scrollbar-width:thin; scrollbar-color:#d9d2e3 transparent; }
+    .rx-mb::-webkit-scrollbar { width:10px; }
+    .rx-mb::-webkit-scrollbar-track { background:transparent; margin:6px 0; }
+    .rx-mb::-webkit-scrollbar-thumb { background:#ddd6e6; border-radius:99px; border:3px solid #fff; }
+    .rx-mb::-webkit-scrollbar-thumb:hover { background:#c9c0d6; }
     .rx-hd { display:flex; align-items:center; gap:12px; padding:16px 20px; border-bottom:1px solid var(--line); position:sticky; top:0; background:#fff; z-index:3; }
     .rx-ico { width:40px; height:40px; border-radius:12px; display:grid; place-items:center; background:#f3f1f6; color:#8a8296; font-size:18px; flex:none; }
     .rx-ico.on { background:#f6e9f3; color:var(--pri); }
@@ -640,8 +695,8 @@ import { NocNotify } from '../services/noc-notify';
     .net-meta { display:flex; gap:12px; flex-wrap:wrap; font-size:12px; color:var(--mut); }
     .net-meta b { color:var(--ink); }
     .net-meta em { font-style:normal; font-size:10.5px; color:var(--mut); margin-left:4px; }
-    .net-acts { display:flex; gap:6px; flex-wrap:wrap; margin-top:2px; }
-    .net-acts button { display:inline-flex; align-items:center; gap:5px; height:28px; padding:0 10px; border-radius:7px; border:1px solid var(--line); background:#fff; font:600 12px inherit; font-family:inherit; color:#4b4458; cursor:pointer; }
+    .net-acts { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; margin-top:4px; padding-top:10px; border-top:1px dashed var(--line); }
+    .net-acts button { display:inline-flex; align-items:center; justify-content:center; gap:5px; height:32px; padding:0 4px; white-space:nowrap; overflow:hidden; border-radius:7px; border:1px solid var(--line); background:#fff; font:600 12px inherit; font-family:inherit; color:#4b4458; cursor:pointer; }
     .net-acts button:hover { border-color:var(--pri); color:var(--pri); }
     .net-acts i { font-size:11px; }
     .htab tr.off td { opacity:.5; }
@@ -668,9 +723,10 @@ import { NocNotify } from '../services/noc-notify';
     .bsel { display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap; }
     .bsel button { height:30px; padding:0 12px; border-radius:999px; border:1px solid var(--line); background:#fff; font:600 12px inherit; font-family:inherit; cursor:pointer; color:#4b4458; }
     .bsel button.on { border-color:var(--pri); background:#f6e9f3; color:var(--pri); }
+    @media(max-width:560px){ .net-acts { grid-template-columns:repeat(2,minmax(0,1fr)); } }
     @media(max-width:560px){ .rx-tools { flex-wrap:wrap; top:0; position:static; } .rx-hd { padding:14px; } .rx-mb { padding:14px; } }
     .acsov2 { position:fixed; inset:0; background:rgba(26,21,38,.35); backdrop-filter:blur(2px); display:flex; align-items:center; justify-content:center; z-index:100060; padding:20px; }
-    .acsmd2 { background:#fff; border-radius:16px; width:100%; max-width:420px; box-shadow:0 24px 70px rgba(26,21,38,.3); z-index:100061; }
+    .acsmd2 { background:#fff; border-radius:16px; overflow:hidden; width:100%; max-width:420px; box-shadow:0 24px 70px rgba(26,21,38,.3); z-index:100061; }
     .inp.full { width:100%; flex:none; }
     .mbtns { margin-top:14px; }
     .tks { display:flex; flex-direction:column; gap:6px; }
@@ -703,6 +759,8 @@ export class AcsConfig implements OnInit, OnDestroy {
   hosts = signal<any[]>([]);
   hostsOpen = signal(false);
   masOpen = signal(false);
+  /** Si al abrir la ficha el router no vino al instante: por que y cuando llega (aviso dentro de la ficha). */
+  vivoAviso = signal<string | null>(null);
   verTodo = signal(false);
   /** Banda que se edita en el dialogo de nombre/clave (null = las dos). */
   editBanda: string | null = null;
@@ -774,6 +832,24 @@ export class AcsConfig implements OnInit, OnDestroy {
     this.wifiCanal = actual > 0 ? actual : (this.wifiBanda === '5GHz' ? 36 : 1);
     this.wifiEdit.set('canal');
   }
+  /** "Huawei Technologies Co., Ltd." -> "Huawei" (nombre corto de la marca). */
+  marca(m: any): string {
+    const s = String(m || '').trim();
+    if (!s) return 'Router';
+    const l = s.toLowerCase();
+    for (const [k, v] of [['huawei', 'Huawei'], ['tp-link', 'TP-Link'], ['tplink', 'TP-Link'], ['mercusys', 'Mercusys'], ['zte', 'ZTE'], ['fiberhome', 'FiberHome'], ['nokia', 'Nokia'], ['cudy', 'Cudy'], ['zyxel', 'Zyxel'], ['v-sol', 'V-SOL'], ['vsol', 'V-SOL'], ['c-data', 'C-Data'], ['cdata', 'C-Data']] as [string, string][])
+      if (l.includes(k)) return v;
+    return s.replace(/\s*(technologies|technology|co\.?,?|ltd\.?|inc\.?|corp\.?)\b.*$/i, '').trim() || s;
+  }
+  /** "3.16.0 0.9.1 v6055.0 Build 210107 Rel.25449n" -> "3.16.0 · 210107" */
+  fwCorto(v: any): string {
+    const s = String(v || '').trim();
+    if (!s) return '—';
+    const ver = (s.match(/\d+\.\d+\.\d+(?:\.\d+)?/) || [s.split(/\s+/)[0]])[0];
+    const b = s.match(/Build\s*(\d{6,8})/i);
+    return b ? ver + ' · ' + b[1] : ver;
+  }
+
   /** Hay una lectura del router en curso (ficha o conectados). */
   leyendo(): boolean {
     return (this.tareas() || []).some((t: any) => (t.taskType === 'GET_SUPPORT' || t.taskType === 'GET_HOSTS')
@@ -875,7 +951,7 @@ export class AcsConfig implements OnInit, OnDestroy {
   /** Nivel de señal 1-4 (dBm negativos o porcentaje). 0 = sin dato. */
   senalNivel(v: any): number {
     const n = Number(String(v ?? '').trim());
-    if (v == null || String(v).trim() === '' || isNaN(n)) return 0;
+    if (v == null || String(v).trim() === '' || isNaN(n) || n === 0) return 0;
     if (n < 0) return n >= -55 ? 4 : n >= -67 ? 3 : n >= -75 ? 2 : 1;
     return n >= 70 ? 4 : n >= 50 ? 3 : n >= 30 ? 2 : 1;
   }
@@ -888,7 +964,7 @@ export class AcsConfig implements OnInit, OnDestroy {
     this.api.acsConnReq(d.contrato).subscribe({
       next: (r: any) => {
         const txt = (r && r.mensaje) || 'Connection Request enviado.';
-        if (r && r.contacted === false) this.notify.error(txt, 'El router no contestó'); else this.notify.ok(txt, 'Router contactado');
+        if (r && r.contacted === false) { this.vivoAviso.set(txt); this.notify.error(txt, 'El router no contestó'); } else { this.vivoAviso.set(null); this.notify.ok(txt, 'Router contactado'); }
         if (d.contrato) setTimeout(() => this.loadTareas(d.contrato), 4000);
       },
       error: (e: any) => this.notify.error(e?.message || 'No se pudo enviar.'),
@@ -958,10 +1034,11 @@ export class AcsConfig implements OnInit, OnDestroy {
 
   // --- modal ---
   openModal(d: any) {
+    this.vivoAviso.set(null);
     this.bandas.set([]); if (d.contrato) this.loadBandas(d.contrato);
     // Abrir la ficha = leer el router en vivo (ficha completa + conectados) y llamarlo ya.
     if (d.contrato) this.api.acsEnVivo(d.contrato).subscribe({
-      next: (r: any) => { if (r && r.contacted === false && r.mensaje) this.notify.error(r.mensaje, 'El router no contesta'); this.loadTareas(d.contrato); },
+      next: (r: any) => { this.vivoAviso.set(r && r.contacted === false ? (r.mensaje || 'Los datos llegan en su próximo reporte.') : null); this.loadTareas(d.contrato); },
       error: () => {},
     }); this.sel.set(d.id); this.wifiNombre = d.ssid || ''; this.wifiClave = ''; this.tareas.set([]); this.hosts.set([]); this.hostsOpen.set(true); this.masOpen.set(false); this.verTodo.set(false); this.wifiEdit.set(null); if (d.contrato) { this.loadTareas(d.contrato); this.loadHosts(d.contrato); } }
   closeModal() { this.sel.set(null); }
@@ -972,7 +1049,7 @@ export class AcsConfig implements OnInit, OnDestroy {
     const t = this.q.trim().toLowerCase();
     const list = this.devices();
     if (!t) return list;
-    return list.filter((d) => [d.manufacturer, d.modelName, d.serialNumber, d.contrato, d.ipCliente, d.ipKlax, d.macAddress, d.dataModel, d.oltName, d.productClass]
+    return list.filter((d) => [d.manufacturer, d.modelName, d.serialNumber, d.contrato, d.cliente, d.ipCliente, d.ipKlax, d.macAddress, d.dataModel, d.oltName, d.productClass]
       .some((v) => String(v == null ? '' : v).toLowerCase().includes(t)));
   }
   nOnline(): number { return this.devices().filter((d) => this.dOnline(d)).length; }
