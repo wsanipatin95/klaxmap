@@ -28,6 +28,10 @@ export class AppLayoutComponent {
   readonly isMapaRouteActive = this.mapaChromeService.isMapaRouteActive;
   readonly mapaChromeHidden = this.mapaChromeService.hidden;
   readonly mapaMenuOpen = this.mapaChromeService.menuOpen;
+  /** Pantalla completa (Soporte): sin navbar ni sidebar fija; el menu va en la hamburguesa de la pagina. */
+  readonly pantallaCompleta = this.mapaChromeService.pantallaCompleta;
+  /** Sin barra superior ni menu fijo: el mapa con su chrome oculto, o una pantalla completa. */
+  readonly sinChrome = computed(() => (this.isMapaRouteActive() && this.mapaChromeHidden()) || this.pantallaCompleta());
 
   private readonly authRepo = inject(AuthRepository);
   private readonly sessionStore = inject(SessionStore);
@@ -80,7 +84,7 @@ export class AppLayoutComponent {
    */
   @HostListener('window:keydown.escape')
   onEscapeKey() {
-    if (this.isMapaRouteActive() && this.mapaMenuOpen()) {
+    if (this.sinChrome() && this.mapaMenuOpen()) {
       this.closeMapaMenu();
     }
   }
@@ -93,7 +97,7 @@ export class AppLayoutComponent {
   @HostListener('document:click', ['$event'])
   onDocumentClick(ev: MouseEvent) {
     // En el mapa no hay sidebar fija: su menu es el de la hamburguesa y se maneja aparte.
-    if (this.isMapaRouteActive() && this.mapaChromeHidden()) return;
+    if (this.sinChrome()) return;
     if (this.sidebarService.isMobile() || this.isCollapsed()) return;
     const target = ev.target as HTMLElement | null;
     if (!target) return;

@@ -72,3 +72,23 @@
     max-width: 100vw !important;
   }
 }
+/* -----------------------------------------------------------------------------
+ * Barras de pestañas SIN barra de desplazamiento (en toda la app).
+ * Las pestañas usan overflow-x:auto para poder correrse en pantallas angostas; eso hacía
+ * que el navegador pintara también una barrita vertical con flechas a la derecha (por 1-2 px
+ * de borde o de foco). Se oculta la vertical y la horizontal sigue funcionando con el dedo,
+ * la rueda o el touchpad, sin barra visible.
+ * --------------------------------------------------------------------------- */
+.tabs, .oc-tabs, .comp-tabs, .panel-tabs, .subtabs, .tabs-header, .editor-tabs, .dialog-tabs, .ctabs,
+[role='tablist'],
+.p-tablist-content {
+  overflow-y: hidden !important;
+  scrollbar-width: none;
+}
+.tabs::-webkit-scrollbar, .oc-tabs::-webkit-scrollbar, .comp-tabs::-webkit-scrollbar, .panel-tabs::-webkit-scrollbar,
+.subtabs::-webkit-scrollbar, .tabs-header::-webkit-scrollbar, .editor-tabs::-webkit-scrollbar,
+.dialog-tabs::-webkit-scrollbar, .ctabs::-webkit-scrollbar,
+[role='tablist']::-webkit-scrollbar,
+.p-tablist-content::-webkit-scrollbar {
+  display: none;
+}

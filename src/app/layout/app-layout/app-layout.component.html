@@ -3,15 +3,15 @@
   [class.layout-wrapper--mapa]="isMapaRouteActive()"
   [class.layout-wrapper--mapa-chrome-hidden]="isMapaRouteActive() && mapaChromeHidden()"
 >
-  @if (!isMapaRouteActive() || !mapaChromeHidden()) {
+  @if (!sinChrome()) {
     <app-navbar />
   }
 
-  @if ((!isMapaRouteActive() || !mapaChromeHidden()) && isMobileVisible()) {
+  @if (!sinChrome() && isMobileVisible()) {
     <div class="sidebar-overlay" (click)="closeMobileSidebar()"></div>
   }
 
-  @if (!isMapaRouteActive() || !mapaChromeHidden()) {
+  @if (!sinChrome()) {
     <div
       class="layout-sidebar"
       [class.sidebar-collapsed]="isCollapsed()"
@@ -23,7 +23,7 @@
 
   <!-- MAPA: sin barra superior. La navegacion y el Salir van en el menu de la
        hamburguesa que esta al lado del buscador del mapa. -->
-  @if (isMapaRouteActive() && mapaChromeHidden() && mapaMenuOpen()) {
+  @if (sinChrome() && mapaMenuOpen()) {
     <div class="mapa-menu-overlay" (click)="closeMapaMenu()"></div>
     <aside class="mapa-menu">
       <div class="mapa-menu-head">
@@ -44,12 +44,14 @@
 
   <div
     class="layout-main-container"
-    [class.sidebar-collapsed]="(!isMapaRouteActive() || !mapaChromeHidden()) && isCollapsed()"
+    [class.sidebar-collapsed]="!sinChrome() && isCollapsed()"
     [class.layout-main-container--mapa]="isMapaRouteActive() && mapaChromeHidden()"
+    [class.layout-main-container--full]="pantallaCompleta()"
   >
     <div
       class="main-content"
       [class.main-content--mapa]="isMapaRouteActive() && mapaChromeHidden()"
+      [class.main-content--full]="pantallaCompleta()"
     >
       <router-outlet></router-outlet>
     </div>

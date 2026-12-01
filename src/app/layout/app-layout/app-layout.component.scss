@@ -17,6 +17,19 @@
   min-height: 100dvh !important;
 }
 
+/* ---- Pantalla completa (Soporte): sin barra superior ni menu fijo ---- */
+.layout-main-container--full {
+  margin-top: 0 !important;
+  margin-left: 0 !important;
+  min-height: 100dvh !important;
+}
+
+/* Pantalla completa: de borde a borde, sin el margen de 2-3rem de las demas pantallas. */
+.main-content--full {
+  min-height: 100dvh;
+  padding: 0 !important;
+}
+
 .main-content--mapa {
   height: 100dvh;
   min-height: 100dvh;

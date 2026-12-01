@@ -163,105 +163,171 @@ import { NocNotify } from '../services/noc-notify';
 
     @if (selDevice(); as d) {
       <div class="acsov" (click)="closeModal()">
-        <div class="acsmd" (click)="$event.stopPropagation()">
-          <div class="mh">
-            <div class="mhx">
-              <div class="mt"><b>{{ d.manufacturer || 'Router' }}</b> {{ d.modelName || d.productClass || '' }}</div>
-              <div class="ms mono">{{ d.serialNumber || '—' }}</div>
+        <div class="acsmd rx" (click)="$event.stopPropagation(); masOpen.set(false)">
+          <header class="rx-hd">
+            <div class="rx-ico" [class.on]="dOnline(d)"><i class="pi pi-wifi"></i></div>
+            <div class="rx-tt">
+              <div class="rx-name">{{ d.manufacturer || 'Router' }} <span>{{ d.modelName || d.productClass || '' }}</span></div>
+              <div class="rx-sub">
+                <span class="mono">{{ d.serialNumber || '—' }}</span>
+                @if (d.contrato) { <span class="dot">·</span> Contrato <b class="mono">{{ d.contrato }}</b> }
+                <span class="dot">·</span> Visto {{ rel(d.lastInformAt) }}
+              </div>
             </div>
-            <span class="pill" [class.on]="dOnline(d)">{{ dOnline(d) ? 'online' : (d.status || '—') }}</span>
+            <span class="rx-st" [class.on]="dOnline(d)"><i></i>{{ dOnline(d) ? 'En línea' : 'Sin conexión' }}</span>
             <button class="x" (click)="closeModal()" title="Cerrar"><i class="pi pi-times"></i></button>
-          </div>
-          <div class="mb">
-            <div class="dgrid">
-              <div><span>Contrato</span><b class="mono">{{ d.contrato || '—' }}</b></div>
-              <div><span>IP cliente</span><b class="mono">{{ d.ipCliente || '—' }}</b></div>
-              <div><span>IP KLAX</span><b class="mono">{{ d.ipKlax || '—' }}</b></div>
-              <div><span>Firmware</span><b>{{ d.softwareVersion || '—' }}</b></div>
-              <div><span>Hardware</span><b>{{ d.hardwareVersion || '—' }}</b></div>
-              <div><span>Modelo datos</span><b>{{ d.dataModel || '—' }}</b></div>
-              <div><span>WiFi (SSID)</span><b>{{ d.ssid || '—' }}</b></div>
-              <div><span>MAC</span><b class="mono">{{ d.macAddress || '—' }}</b></div>
-              <div><span>OUI</span><b class="mono">{{ d.oui || '—' }}</b></div>
-              <div><span>Product Class</span><b>{{ d.productClass || '—' }}</b></div>
-              <div><span>IP origen</span><b class="mono">{{ d.ipOrigen || '—' }}</b></div>
-              <div><span>IP WAN (router)</span><b class="mono">{{ d.wanIp || '—' }}</b></div>
-              <div><span>OLT</span><b>{{ d.oltName || '—' }}</b></div>
-              <div><span>PON · ONU</span><b>{{ (d.pon || '—') }} · {{ (d.onuId || '—') }}</b></div>
-              <div><span>Último Inform</span><b>{{ abs(d.lastInformAt) }} <span class="mut">({{ rel(d.lastInformAt) }})</span></b></div>
-              <div><span>Último boot</span><b>{{ abs(d.lastBootAt) }}</b></div>
-              <div><span>Último evento</span><b>{{ d.lastEventCode || '—' }}</b></div>
-              <div><span>Registrado</span><b>{{ abs(d.createdAt) }}</b></div>
-              <div><span>ConnReq</span><b>{{ d.hasConnReq ? 'disponible' : '—' }}</b></div>
-            </div>
+          </header>
 
-            @if (d.contrato) {
-              <div class="msec">Acciones</div>
-              <div class="dacts">
-                <button class="btn pri" (click)="optimizar(d)" title="Canal automático (menos interferencia) + potencia máxima"><i class="pi pi-bolt"></i> Optimizar WiFi</button>
-                <button class="btn" (click)="refresh(d)"><i class="pi pi-refresh"></i> Refrescar</button>
-                <button class="btn" (click)="reboot(d)"><i class="pi pi-replay"></i> Reiniciar</button>
-                <button class="btn" (click)="connreq(d)"><i class="pi pi-send"></i> Connection Request</button>
-                <button class="btn" (click)="abrirArbol(d)"><i class="pi pi-search"></i> Explorar parámetros</button>
-                <button class="btn" (click)="wifiEdit.set('nombre')"><i class="pi pi-pencil"></i> Cambiar nombre WiFi</button>
-                <button class="btn" (click)="wifiEdit.set('clave')"><i class="pi pi-key"></i> Cambiar clave WiFi</button>
-                <button class="btn" (click)="wifiEdit.set('canal')" title="Fijar un canal concreto. Al fijarlo se apaga el canal automatico, si no el router lo vuelve a mover."><i class="pi pi-sliders-h"></i> Cambiar canal WiFi</button>
-                <button class="btn danger" (click)="pedirEliminar(d)" title="Quitar este router del ACS (router viejo por cambio de equipo)"><i class="pi pi-trash"></i> Eliminar del ACS</button>
-              </div>
-              <div class="msec">WiFi</div>
-              <div class="wifinow">
-                <div><span>Nombre (SSID)</span><b>{{ d.ssid || '—' }}</b></div>
-                <div><span>Canal</span><b>{{ d.wifiChannel || '—' }}</b></div>
-                <div><span>Dispositivos conectados</span><b class="link" (click)="toggleHosts(d)">{{ d.connectedHosts == null ? '—' : d.connectedHosts }} <span class="mut">{{ hostsOpen() ? '▲' : '▼' }}</span></b></div>
-              </div>
-              @if (hostsOpen()) {
-                <div class="hostbox">
-                  <div class="hosthd">
-                    <span>Conectados{{ hosts().length ? ' (' + hosts().length + ')' : '' }}</span>
-                    <span class="live" title="Se actualiza solo"><i class="pi pi-circle-fill" style="font-size:7px"></i> En vivo</span>
+          @if (d.contrato) {
+            <div class="rx-tools">
+              <button class="tb" (click)="refresh(d)" title="Volver a leer todo del router"><i class="pi pi-refresh"></i> Refrescar</button>
+              <button class="tb" (click)="optimizar(d)" title="Canal automático (menos interferencia) + potencia máxima"><i class="pi pi-bolt"></i> Optimizar WiFi</button>
+              <button class="tb warn" (click)="wifiEdit.set('reiniciar')"><i class="pi pi-power-off"></i> Reiniciar</button>
+              <span class="sp"></span>
+              <div class="more">
+                <button class="tb" (click)="$event.stopPropagation(); masOpen.set(!masOpen())"><i class="pi pi-ellipsis-h"></i> Más</button>
+                @if (masOpen()) {
+                  <div class="menu" (click)="$event.stopPropagation()">
+                    <button (click)="masOpen.set(false); connreq(d)"><i class="pi pi-send"></i> Llamar al router ahora</button>
+                    <button (click)="masOpen.set(false); abrirArbol(d)"><i class="pi pi-sitemap"></i> Explorar parámetros</button>
+                    <button (click)="masOpen.set(false); abrirContrato(d)"><i class="pi pi-id-card"></i> Cambiar contrato</button>
+                    <hr>
+                    <button class="dz" (click)="masOpen.set(false); pedirEliminar(d)"><i class="pi pi-trash"></i> Eliminar del ACS</button>
                   </div>
-                  @if (hosts().length) {
-                    <div class="htw"><table class="htab">
-                      <thead><tr><th>Nombre</th><th>IP</th><th>MAC</th><th>Interfaz</th><th></th></tr></thead>
-                      <tbody>
-                        @for (h of hosts(); track h.mac) {
-                          <tr>
-                            <td>{{ h.name || '—' }}</td>
-                            <td class="mono">{{ h.ip || '—' }}</td>
-                            <td class="mono">{{ h.mac || '—' }}</td>
-                            <td>{{ h.iface || '—' }}</td>
-                            <td><span class="st" [class.up]="h.active === 'true' || h.active === '1'"></span></td>
-                          </tr>
-                        }
-                      </tbody>
-                    </table></div>
-                  } @else {
-                    <div class="tkempty">Leyendo del router… la lista aparece en su próximo contacto (unos segundos).</div>
-                  }
+                }
+              </div>
+            </div>
+          }
+
+          <div class="mb rx-mb">
+            @if (d.contrato) {
+              @if (reinicio(d); as r) {
+                <div class="rbx" [class]="'rbx ' + r.cls">
+                  <div class="rbt"><i class="pi" [class]="'pi ' + r.icon"></i> <b>{{ r.titulo }}</b> <span class="rbs">{{ r.txt }}</span></div>
+                  @if (r.cls === 'run' || r.cls === 'wait') { <div class="rbar"><span></span></div> }
                 </div>
               }
-              <div class="msec">Tareas recientes</div>
-              @if (tareas().length) {
-                <div class="tks">
-                  @for (t of tareas(); track t.id) {
-                    <div class="tk">
-                      <span [class]="taskCls(t.status)">{{ taskLabel(t.status) }}</span>
-                      <span class="tkn">{{ taskName(t) }}</span>
-                      <span class="tkt">{{ t.createdBy || 'sistema' }} · {{ rel(t.createdAt) }}</span>
-                      @if (t.errorMessage) { <span class="tke"><i class="pi pi-exclamation-triangle"></i> {{ t.errorMessage }}</span> }
+              @if (leyendo()) { <div class="vivo"><i class="pi pi-spin pi-spinner"></i> Leyendo del router en vivo…</div> }
+
+              <section class="rx-sec">
+                <div class="rx-sh"><h4>Redes WiFi</h4>
+                  @if (redes(d).length > 1) {
+                    <span class="rx-lk">
+                      <a (click)="abrirNombre(null)">Nombre en ambas</a> ·
+                      <a (click)="abrirClave(null)">Clave en ambas</a>
+                    </span>
+                  }
+                </div>
+                <div class="nets">
+                  @for (b of redes(d); track $index) {
+                    <div class="net">
+                      <div class="net-top">
+                        <span class="btag" [class.b5]="b.banda === '5GHz'">{{ bandaTxt(b.banda) }}</span>
+                        <span class="net-ch">Canal <b>{{ b.canal || '—' }}</b>@if (b.autoCanal) { <em>auto</em> }</span>
+                      </div>
+                      <div class="net-ssid" [title]="b.ssid || ''">{{ b.ssid || '—' }}</div>
+                      @if (b.ancho || b.potencia) {
+                        <div class="net-meta">
+                          @if (b.ancho) { <span>Ancho <b>{{ anchoTxt(b.ancho) }}</b>@if (b.anchoActual && b.anchoActual !== b.ancho) { <em>usa {{ anchoTxt(b.anchoActual) }}</em> }</span> }
+                          @if (b.potencia) { <span>Potencia <b>{{ potTxt(b.potencia, b.potenciaOpciones) }}</b></span> }
+                        </div>
+                      }
+                      <div class="net-acts">
+                        <button (click)="abrirNombre(b.banda)"><i class="pi pi-pencil"></i> Nombre</button>
+                        <button (click)="abrirClave(b.banda)"><i class="pi pi-key"></i> Clave</button>
+                        <button (click)="abrirCanal(b.banda)"><i class="pi pi-sliders-h"></i> Canal</button>
+                        @if ((b.anchoOpciones?.length || 0) > 0 || (b.potenciaOpciones?.length || 0) > 0) {
+                          <button (click)="abrirRadio(b)"><i class="pi pi-chart-bar"></i> Ancho y potencia</button>
+                        }
+                      </div>
                     </div>
                   }
                 </div>
-              } @else {
-                <div class="tkempty">Sin tareas todavía.</div>
-              }
+              </section>
+
+              <section class="rx-sec">
+                <div class="rx-sh">
+                  <h4>Equipos conectados <span class="cnt">{{ hosts().length || (d.connectedHosts ?? 0) }}</span></h4>
+                  <span class="live"><i></i> En vivo</span>
+                  <button class="ib" (click)="leerHosts(d)" title="Leer de nuevo"><i class="pi pi-refresh"></i></button>
+                </div>
+                @if (hosts().length) {
+                  <div class="htw"><table class="htab">
+                    <thead><tr><th>Equipo</th><th>IP</th><th>Conexión</th><th>Señal</th></tr></thead>
+                    <tbody>
+                      @for (h of hosts(); track h.mac) {
+                        <tr [class.off]="!(h.active === 'true' || h.active === '1')">
+                          <td><div class="hn">{{ h.name || 'Sin nombre' }}</div><div class="hm mono">{{ h.mac || '—' }}</div></td>
+                          <td class="mono">{{ h.ip || '—' }}</td>
+                          <td><span class="ifc" [class.cab]="h.iface === 'Cable'"><i class="pi" [class.pi-wifi]="h.iface !== 'Cable'" [class.pi-server]="h.iface === 'Cable'"></i> {{ ifaceTxt(h.iface) }}</span></td>
+                          <td>
+                            @if (senalNivel(h.signal); as nv) {
+                              <span class="sig" [class]="'sig n' + nv" [title]="senalTxt(h.signal)">
+                                <span class="bars"><i></i><i></i><i></i><i></i></span> {{ senalTxt(h.signal) }}
+                              </span>
+                            } @else { <span class="mut" [title]="h.iface === 'Cable' ? 'Conectado por cable' : 'Este router no informa la señal de sus clientes'">—</span> }
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table></div>
+                } @else {
+                  <div class="tkempty">{{ hostsVacioTxt(d) }}</div>
+                }
+              </section>
+
+              <section class="rx-sec">
+                <div class="rx-sh"><h4>Actividad</h4></div>
+                @if (tareas().length) {
+                  <ul class="act">
+                    @for (t of (verTodo() ? tareas() : tareas().slice(0, 6)); track t.id) {
+                      <li [class]="'a-' + taskCls(t.status).replace('tst ', '')">
+                        <span class="ad"></span>
+                        <div class="ab">
+                          <div class="at"><b>{{ taskName(t) }}</b> <span class="as">{{ taskLabel(t.status) }}</span></div>
+                          <div class="am">{{ t.createdBy || 'sistema' }} · {{ rel(t.createdAt) }}</div>
+                          @if (t.errorMessage) { <div class="ae"><i class="pi pi-exclamation-triangle"></i> {{ t.errorMessage }}</div> }
+                        </div>
+                      </li>
+                    }
+                  </ul>
+                  @if (tareas().length > 6) { <a class="rx-more" (click)="verTodo.set(!verTodo())">{{ verTodo() ? 'Ver menos' : 'Ver toda la actividad (' + tareas().length + ')' }}</a> }
+                } @else {
+                  <div class="tkempty">Sin actividad todavía.</div>
+                }
+              </section>
             } @else {
-              <div class="msec">Asignar contrato</div>
-              <div class="inline">
-                <input class="inp" [(ngModel)]="asignar[d.id]" placeholder="Contrato del cliente">
-                <button class="btn pri" (click)="asignarContrato(d)">Asignar</button>
-              </div>
+              <section class="rx-sec">
+                <div class="rx-sh"><h4>Asignar contrato</h4></div>
+                <p class="mut" style="font-size:12.5px;margin:0 0 8px">Este router no está asociado a ningún cliente. Asígnale su contrato para poder gestionarlo.</p>
+                <div class="inline">
+                  <input class="inp" [(ngModel)]="asignar[d.id]" placeholder="Contrato del cliente">
+                  <button class="btn pri" (click)="asignarContrato(d)">Asignar</button>
+                </div>
+              </section>
             }
+
+            <details class="rx-det">
+              <summary>Datos técnicos</summary>
+              <div class="dgrid">
+                <div><span>IP cliente</span><b class="mono">{{ d.ipCliente || '—' }}</b></div>
+                <div><span>IP KLAX</span><b class="mono">{{ d.ipKlax || '—' }}</b></div>
+                <div><span>IP WAN (router)</span><b class="mono">{{ d.wanIp || '—' }}</b></div>
+                <div><span>IP origen</span><b class="mono">{{ d.ipOrigen || '—' }}</b></div>
+                <div><span>MAC</span><b class="mono">{{ d.macAddress || '—' }}</b></div>
+                <div><span>Firmware</span><b>{{ d.softwareVersion || '—' }}</b></div>
+                <div><span>Hardware</span><b>{{ d.hardwareVersion || '—' }}</b></div>
+                <div><span>Modelo de datos</span><b>{{ d.dataModel || '—' }}</b></div>
+                <div><span>OUI · Clase</span><b class="mono">{{ d.oui || '—' }} · {{ d.productClass || '—' }}</b></div>
+                <div><span>OLT</span><b>{{ d.oltName || '—' }}</b></div>
+                <div><span>PON · ONU</span><b>{{ (d.pon || '—') }} · {{ (d.onuId || '—') }}</b></div>
+                <div><span>Último reporte</span><b>{{ abs(d.lastInformAt) }}</b></div>
+                <div><span>Último arranque</span><b>{{ abs(d.lastBootAt) }}</b></div>
+                <div><span>Último evento</span><b>{{ d.lastEventCode || '—' }}</b></div>
+                <div><span>Registrado</span><b>{{ abs(d.createdAt) }}</b></div>
+                <div><span>Llamada directa</span><b>{{ d.hasConnReq ? (d.cgnat ? 'No (CGNAT)' : 'Disponible') : '—' }}</b></div>
+              </div>
+            </details>
           </div>
         </div>
       </div>
@@ -320,27 +386,68 @@ import { NocNotify } from '../services/noc-notify';
         <div class="acsov2" (click)="wifiEdit.set(null)">
           <div class="acsmd2" (click)="$event.stopPropagation()">
             <div class="mh">
-              <div class="mhx"><div class="mt">{{ wifiEdit() === 'nombre' ? 'Cambiar nombre WiFi' : (wifiEdit() === 'canal' ? 'Cambiar canal WiFi' : 'Cambiar clave WiFi') }}</div></div>
+              <div class="mhx"><div class="mt">{{ wifiEdit() === 'nombre' ? 'Cambiar nombre WiFi' : (wifiEdit() === 'canal' ? 'Cambiar canal WiFi' : (wifiEdit() === 'contrato' ? 'Cambiar contrato' : (wifiEdit() === 'reiniciar' ? 'Reiniciar router' : (wifiEdit() === 'radio' ? 'Ancho de canal y potencia · ' + bandaTxt(radioB?.banda) : 'Cambiar clave WiFi')))) }}</div></div>
               <button class="x" (click)="wifiEdit.set(null)" title="Cerrar"><i class="pi pi-times"></i></button>
             </div>
             <div class="mb">
               @if (wifiEdit() === 'nombre') {
-                <label class="lbl">Nuevo nombre (SSID)</label>
-                <input class="inp full" [(ngModel)]="wifiNombre" placeholder="Ej. Bryan 007">
+                @if (redes(d).length > 1) {
+                  <div class="bsel">
+                    <button [class.on]="editBanda === null" (click)="editBanda = null">Ambas redes</button>
+                    @for (b of redes(d); track $index) { <button [class.on]="editBanda === b.banda" (click)="editBanda = b.banda">{{ bandaTxt(b.banda) }}</button> }
+                  </div>
+                }
+                <label class="lbl">Nuevo nombre (SSID){{ editBanda ? ' · ' + bandaTxt(editBanda) : '' }}</label>
+                <input class="inp full" [(ngModel)]="wifiNombre" maxlength="32" placeholder="Ej. Bryan 007">
                 <div class="mbtns"><button class="btn pri" (click)="wifiNom(d)">Guardar</button></div>
               } @else if (wifiEdit() === 'canal') {
-                <label class="lbl">Canal</label>
+                <label class="lbl">Banda</label>
+                <select class="inp full" [(ngModel)]="wifiBanda" (ngModelChange)="wifiCanal = $event === '5GHz' ? 36 : 1">
+                  @for (b of bandasDisponibles(); track b) { <option [ngValue]="b">{{ bandaTxt(b) }}</option> }
+                </select>
+                <label class="lbl" style="margin-top:8px">Canal</label>
                 <select class="inp full" [(ngModel)]="wifiCanal" title="2.4 GHz: 1, 6 y 11 son los que no se pisan entre si. 5 GHz: mas limpio pero menos alcance.">
-                  <optgroup label="2.4 GHz">
-                    @for (c of canales24; track c) { <option [ngValue]="c">{{ c }}</option> }
-                  </optgroup>
-                  <optgroup label="5 GHz">
-                    @for (c of canales5; track c) { <option [ngValue]="c">{{ c }}</option> }
-                  </optgroup>
+                  @for (c of (wifiBanda === '5GHz' ? canales5 : canales24); track c) { <option [ngValue]="c">{{ c }}</option> }
                 </select>
                 <div class="mbtns"><button class="btn pri" (click)="wifiCanalGuardar(d)">Guardar</button></div>
+              } @else if (wifiEdit() === 'radio') {
+                @if (radioB?.anchoOpciones?.length) {
+                  <label class="lbl">Ancho de canal</label>
+                  <div class="bsel">
+                    @for (o of radioB.anchoOpciones; track o) { <button [class.on]="radioAncho === o" (click)="radioAncho = o">{{ anchoTxt(o) }}</button> }
+                  </div>
+                  <p class="mut" style="font-size:11.5px;margin:-4px 0 10px">Más ancho = más velocidad, pero más interferencia. En 2,4 GHz lo normal es 20 MHz.</p>
+                }
+                @if (radioB?.potenciaOpciones?.length) {
+                  <label class="lbl">Potencia de transmisión</label>
+                  <div class="bsel">
+                    @for (o of radioB.potenciaOpciones; track o) { <button [class.on]="radioPot === o" (click)="radioPot = o">{{ potTxt(o, radioB.potenciaOpciones) }}</button> }
+                  </div>
+                }
+                <div class="mbtns"><button class="btn pri" (click)="guardarRadio(d)">Guardar</button></div>
+              } @else if (wifiEdit() === 'reiniciar') {
+                <p style="font-size:13px;margin:0 0 8px">El router <b>{{ d.manufacturer }} {{ d.modelName || '' }}</b> se va a reiniciar.</p>
+                <p class="mut" style="font-size:12.5px;margin:0">El cliente se queda <b>sin internet ni WiFi de 1 a 2 minutos</b>. Avísale antes de confirmar.</p>
+                <div class="mbtns">
+                  <button class="btn" (click)="wifiEdit.set(null)">Cancelar</button>
+                  <button class="btn danger" (click)="reboot(d)"><i class="pi pi-replay"></i> Sí, reiniciar</button>
+                </div>
+              } @else if (wifiEdit() === 'contrato') {
+                <label class="lbl">Contrato del cliente</label>
+                <input class="inp full" [(ngModel)]="nuevoContrato" placeholder="Ej. 203619">
+                <p class="mut" style="font-size:12px;margin:6px 0 0">Si otro router tenía este contrato, queda sin contrato (un contrato, un router).</p>
+                <div class="mbtns">
+                  <button class="btn danger" (click)="guardarContrato(d, true)">Quitar contrato</button>
+                  <button class="btn pri" (click)="guardarContrato(d, false)">Guardar</button>
+                </div>
               } @else {
-                <label class="lbl">Nueva clave (mín. 8)</label>
+                @if (redes(d).length > 1) {
+                  <div class="bsel">
+                    <button [class.on]="editBanda === null" (click)="editBanda = null">Ambas redes</button>
+                    @for (b of redes(d); track $index) { <button [class.on]="editBanda === b.banda" (click)="editBanda = b.banda">{{ bandaTxt(b.banda) }}</button> }
+                  </div>
+                }
+                <label class="lbl">Nueva clave (mín. 8){{ editBanda ? ' · ' + bandaTxt(editBanda) : '' }}</label>
                 <input class="inp full" [(ngModel)]="wifiClave" placeholder="Nueva clave WiFi">
                 <div class="mbtns"><button class="btn pri" (click)="wifiPass(d)">Guardar</button></div>
               }
@@ -443,6 +550,13 @@ import { NocNotify } from '../services/noc-notify';
     .dgrid b { font-size:13px; margin-top:2px; }
     .msec { font-size:11px; font-weight:700; color:var(--mut); text-transform:uppercase; letter-spacing:.4px; margin:18px 0 9px; padding-top:14px; border-top:1px solid var(--line); }
     .dacts { display:flex; gap:8px; flex-wrap:wrap; }
+    .vivo { font-size:12.5px; color:#1e40af; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:6px 10px; margin-bottom:10px; display:flex; gap:6px; align-items:center; }
+    .bandas { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; margin-bottom:12px; }
+    .banda { border:1px solid var(--bd, #e5e7eb); border-radius:10px; padding:10px 12px; display:flex; flex-direction:column; gap:6px; }
+    .banda > div { display:flex; flex-direction:column; }
+    .banda span { font-size:11px; color:#6b7280; text-transform:uppercase; letter-spacing:.03em; }
+    .banda b { font-size:14px; }
+    .btag { align-self:flex-start; font-weight:700; color:#7a1d6b !important; background:#f6e9f3; border-radius:999px; padding:2px 8px; }
     .wifinow { display:grid; grid-template-columns:repeat(3,1fr); gap:10px 18px; margin-bottom:12px; }
     @media(max-width:560px){ .wifinow { grid-template-columns:repeat(2,1fr); } }
     .wifinow > div { display:flex; flex-direction:column; }
@@ -451,6 +565,22 @@ import { NocNotify } from '../services/noc-notify';
     .wifi { display:flex; flex-direction:column; gap:9px; }
     .link { color:var(--pri); cursor:pointer; }
     .wifibtns { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
+    .sig { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; font-weight:600; }
+    .sig .bars { display:inline-flex; align-items:flex-end; gap:2px; height:12px; }
+    .sig .bars i { width:3px; background:#d1d5db; border-radius:1px; }
+    .sig .bars i:nth-child(1) { height:4px; } .sig .bars i:nth-child(2) { height:7px; } .sig .bars i:nth-child(3) { height:10px; } .sig .bars i:nth-child(4) { height:12px; }
+    .sig.n4 { color:#15803d; } .sig.n3 { color:#4d7c0f; } .sig.n2 { color:#b45309; } .sig.n1 { color:#b91c1c; }
+    .sig.n4 .bars i, .sig.n3 .bars i:nth-child(-n+3), .sig.n2 .bars i:nth-child(-n+2), .sig.n1 .bars i:nth-child(1) { background:currentColor; }
+    .rbx { border-radius:10px; padding:10px 12px; margin:0 0 12px; border:1px solid; }
+    .rbx .rbt { font-size:13px; display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+    .rbx .rbs { font-weight:400; }
+    .rbx.wait { background:#fff7ed; border-color:#fdba74; color:#9a3412; }
+    .rbx.run { background:#eff6ff; border-color:#93c5fd; color:#1e40af; }
+    .rbx.ok { background:#f0fdf4; border-color:#86efac; color:#166534; }
+    .rbx.err { background:#fef2f2; border-color:#fca5a5; color:#991b1b; }
+    .rbar { height:5px; border-radius:99px; background:rgba(0,0,0,.08); overflow:hidden; margin-top:8px; position:relative; }
+    .rbar span { position:absolute; top:0; bottom:0; width:35%; border-radius:99px; background:currentColor; animation:rbmov 1.4s ease-in-out infinite; }
+    @keyframes rbmov { 0% { left:-35%; } 100% { left:100%; } }
     .hostbox { border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:6px; }
     .hosthd { display:flex; align-items:center; gap:10px; margin-bottom:8px; font-weight:700; font-size:12.5px; }
     .hosthd span:first-child { margin-right:auto; }
@@ -458,6 +588,87 @@ import { NocNotify } from '../services/noc-notify';
     .htab { width:100%; border-collapse:collapse; font-size:12px; }
     .htab th { text-align:left; color:var(--mut); font-weight:700; font-size:10.5px; text-transform:uppercase; letter-spacing:.3px; padding:5px 8px; border-bottom:1px solid var(--line); white-space:nowrap; }
     .htab td { padding:5px 8px; border-bottom:1px solid #f4f1f7; }
+    /* Ficha del router (rediseño) */
+    .acsmd.rx { max-width:780px; border-radius:16px; }
+    .rx-hd { display:flex; align-items:center; gap:12px; padding:16px 20px; border-bottom:1px solid var(--line); position:sticky; top:0; background:#fff; z-index:3; }
+    .rx-ico { width:40px; height:40px; border-radius:12px; display:grid; place-items:center; background:#f3f1f6; color:#8a8296; font-size:18px; flex:none; }
+    .rx-ico.on { background:#f6e9f3; color:var(--pri); }
+    .rx-tt { min-width:0; margin-right:auto; }
+    .rx-name { font-size:16px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .rx-name span { font-weight:600; color:#4b4458; }
+    .rx-sub { font-size:12px; color:var(--mut); margin-top:2px; display:flex; flex-wrap:wrap; gap:4px; align-items:center; }
+    .rx-sub b { color:var(--ink); }
+    .rx-sub .dot { opacity:.6; }
+    .rx-st { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700; color:#6b6577; background:#f3f1f6; padding:5px 10px; border-radius:999px; white-space:nowrap; }
+    .rx-st i { width:7px; height:7px; border-radius:50%; background:#a8a1b3; }
+    .rx-st.on { color:#166534; background:#ecfdf3; }
+    .rx-st.on i { background:#16a34a; box-shadow:0 0 0 3px rgba(22,163,74,.18); }
+    .rx-tools { display:flex; align-items:center; gap:8px; padding:10px 20px; border-bottom:1px solid var(--line); background:#fcfbfd; position:sticky; top:73px; z-index:2; }
+    .rx-tools .sp { flex:1; }
+    .tb { display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 12px; border-radius:8px; border:1px solid var(--line); background:#fff; color:var(--ink); font:600 12.5px inherit; font-family:inherit; cursor:pointer; white-space:nowrap; }
+    .tb:hover { border-color:#d9d2e3; background:#faf8fc; }
+    .tb i { font-size:12.5px; color:#6b6577; }
+    .tb.warn i { color:#c2410c; }
+    .more { position:relative; }
+    .menu { position:absolute; right:0; top:38px; min-width:220px; background:#fff; border:1px solid var(--line); border-radius:10px; box-shadow:0 14px 40px rgba(26,21,38,.16); padding:6px; z-index:5; }
+    .menu button { display:flex; align-items:center; gap:10px; width:100%; padding:8px 10px; border:none; background:none; border-radius:7px; font:500 13px inherit; font-family:inherit; color:var(--ink); cursor:pointer; text-align:left; }
+    .menu button:hover { background:#f6f3f9; }
+    .menu button i { color:#6b6577; width:16px; }
+    .menu hr { border:none; border-top:1px solid var(--line); margin:5px 2px; }
+    .menu .dz, .menu .dz i { color:#b42318; }
+    .rx-mb { padding:16px 20px 22px; }
+    .rx-sec { margin-bottom:20px; }
+    .rx-sh { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+    .rx-sh h4 { margin:0 auto 0 0; font-size:13px; font-weight:800; color:var(--ink); display:flex; align-items:center; gap:8px; }
+    .rx-lk { font-size:12px; color:var(--mut); }
+    .rx-lk a, .rx-more { color:var(--pri); cursor:pointer; font-weight:600; }
+    .rx-more { display:inline-block; font-size:12.5px; margin-top:8px; }
+    .cnt { font-size:11.5px; font-weight:800; color:var(--pri); background:#f6e9f3; border-radius:999px; padding:1px 8px; }
+    .live { display:inline-flex; align-items:center; gap:5px; font-size:11.5px; font-weight:600; color:#16794a; }
+    .live i { width:6px; height:6px; border-radius:50%; background:#16a34a; }
+    .ib { width:30px; height:30px; border-radius:8px; border:1px solid var(--line); background:#fff; color:#6b6577; cursor:pointer; }
+    .ib:hover { background:#f6f3f9; }
+    .nets { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; }
+    .net { border:1px solid var(--line); border-radius:12px; padding:14px; background:linear-gradient(180deg,#fff, #fcfbfd); display:flex; flex-direction:column; gap:8px; }
+    .net-top { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    .btag { font-size:11px; font-weight:800; color:#7a1d6b; background:#f6e9f3; border-radius:999px; padding:3px 9px; letter-spacing:.02em; }
+    .btag.b5 { color:#1d4ed8; background:#eaf1ff; }
+    .net-ch { font-size:12px; color:var(--mut); }
+    .net-ch b { color:var(--ink); }
+    .net-ch em { font-style:normal; font-size:10.5px; font-weight:700; color:#16794a; background:#ecfdf3; border-radius:5px; padding:1px 5px; margin-left:5px; }
+    .net-ssid { font-size:17px; font-weight:800; letter-spacing:-.01em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .net-meta { display:flex; gap:12px; flex-wrap:wrap; font-size:12px; color:var(--mut); }
+    .net-meta b { color:var(--ink); }
+    .net-meta em { font-style:normal; font-size:10.5px; color:var(--mut); margin-left:4px; }
+    .net-acts { display:flex; gap:6px; flex-wrap:wrap; margin-top:2px; }
+    .net-acts button { display:inline-flex; align-items:center; gap:5px; height:28px; padding:0 10px; border-radius:7px; border:1px solid var(--line); background:#fff; font:600 12px inherit; font-family:inherit; color:#4b4458; cursor:pointer; }
+    .net-acts button:hover { border-color:var(--pri); color:var(--pri); }
+    .net-acts i { font-size:11px; }
+    .htab tr.off td { opacity:.5; }
+    .hn { font-weight:700; font-size:12.5px; }
+    .hm { font-size:11px; color:var(--mut); }
+    .ifc { display:inline-flex; align-items:center; gap:5px; font-size:12px; color:#1d4ed8; }
+    .ifc.cab { color:#4b4458; }
+    .ifc i { font-size:11px; }
+    .act { list-style:none; margin:0; padding:0; }
+    .act li { display:flex; gap:10px; padding:7px 0; border-bottom:1px solid #f4f1f7; }
+    .act li:last-child { border-bottom:none; }
+    .act .ad { width:8px; height:8px; border-radius:50%; margin-top:6px; flex:none; background:#d6d0de; }
+    .act .a-ok .ad { background:#16a34a; } .act .a-err .ad { background:#dc2626; } .act .a-pend .ad { background:#f59e0b; } .act .a-snt .ad { background:#4f46e5; }
+    .act .ab { min-width:0; flex:1; }
+    .act .at { font-size:12.5px; }
+    .act .as { font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.03em; color:var(--mut); margin-left:6px; }
+    .act .a-err .as { color:#b42318; } .act .a-ok .as { color:#16794a; } .act .a-pend .as { color:#b45309; }
+    .act .am { font-size:11.5px; color:var(--mut); }
+    .act .ae { font-size:12px; color:#b42318; margin-top:2px; }
+    .rx-det { border:1px solid var(--line); border-radius:10px; padding:0 14px; }
+    .rx-det summary { cursor:pointer; padding:11px 0; font-size:12.5px; font-weight:700; color:#4b4458; }
+    .rx-det[open] summary { border-bottom:1px solid var(--line); margin-bottom:12px; }
+    .rx-det .dgrid { padding-bottom:14px; }
+    .bsel { display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap; }
+    .bsel button { height:30px; padding:0 12px; border-radius:999px; border:1px solid var(--line); background:#fff; font:600 12px inherit; font-family:inherit; cursor:pointer; color:#4b4458; }
+    .bsel button.on { border-color:var(--pri); background:#f6e9f3; color:var(--pri); }
+    @media(max-width:560px){ .rx-tools { flex-wrap:wrap; top:0; position:static; } .rx-hd { padding:14px; } .rx-mb { padding:14px; } }
     .acsov2 { position:fixed; inset:0; background:rgba(26,21,38,.35); backdrop-filter:blur(2px); display:flex; align-items:center; justify-content:center; z-index:100060; padding:20px; }
     .acsmd2 { background:#fff; border-radius:16px; width:100%; max-width:420px; box-shadow:0 24px 70px rgba(26,21,38,.3); z-index:100061; }
     .inp.full { width:100%; flex:none; }
@@ -491,15 +702,97 @@ export class AcsConfig implements OnInit, OnDestroy {
   tareas = signal<any[]>([]);
   hosts = signal<any[]>([]);
   hostsOpen = signal(false);
-  wifiEdit = signal<'nombre' | 'clave' | 'canal' | null>(null);
+  masOpen = signal(false);
+  verTodo = signal(false);
+  /** Banda que se edita en el dialogo de nombre/clave (null = las dos). */
+  editBanda: string | null = null;
+
+  /** Redes a mostrar: por banda si el router las da; si no, la unica que se conoce. */
+  redes(d: any): any[] {
+    const b = this.bandas();
+    if (b.length > 1 || (b.length === 1 && b[0].banda)) return b;
+    return [{ banda: null, ssid: d?.ssid, canal: d?.wifiChannel, autoCanal: null }];
+  }
+  abrirNombre(banda: string | null) {
+    const d = this.selDevice(); this.editBanda = banda;
+    const r = this.redes(d).find((x) => x.banda === banda) || this.redes(d)[0];
+    this.wifiNombre = (r && r.ssid) || d?.ssid || ''; this.wifiEdit.set('nombre');
+  }
+  abrirClave(banda: string | null) { this.editBanda = banda; this.wifiClave = ''; this.wifiEdit.set('clave'); }
+  ifaceTxt(v: any): string {
+    const s = String(v || '').trim();
+    if (!s) return '—';
+    if (/^2\.4/i.test(s)) return 'WiFi 2,4 GHz';
+    if (/^5/i.test(s)) return 'WiFi 5 GHz';
+    if (/802\.11/.test(s)) return 'WiFi';
+    if (/ethernet/i.test(s)) return 'Cable';
+    return s;
+  }
+  wifiEdit = signal<'nombre' | 'clave' | 'canal' | 'contrato' | 'reiniciar' | 'radio' | null>(null);
+  radioB: any = null; radioAncho: string | null = null; radioPot: string | null = null;
+  abrirRadio(b: any) { this.radioB = b; this.radioAncho = b.ancho || null; this.radioPot = b.potencia || null; this.wifiEdit.set('radio'); }
+  guardarRadio(d: any) {
+    const b = this.radioB; if (!b) return;
+    const width = this.radioAncho && this.radioAncho !== b.ancho ? this.radioAncho : null;
+    const power = this.radioPot && this.radioPot !== b.potencia ? Number(this.radioPot) : null;
+    if (!width && power == null) { this.wifiEdit.set(null); return; }
+    this.api.acsWifiRadio(d.contrato, { band: b.banda, width, power }).subscribe({
+      next: () => { this.notify.ok('Cambio enviado al router.', this.bandaTxt(b.banda)); this.wifiEdit.set(null); if (d.contrato) this.loadTareas(d.contrato); },
+      error: (e: any) => this.notify.error(e?.error?.mensaje || e?.message || 'No se pudo enviar.'),
+    });
+  }
+  /** "80MHz" / "80M" -> "80 MHz"; "Auto" -> "Automático". */
+  anchoTxt(v: any): string {
+    const s = String(v || '').trim();
+    if (!s) return '—';
+    if (/^auto$/i.test(s)) return 'Automático';
+    const m = s.match(/^(\d+(?:\/\d+)?)\s*M(?:Hz)?$/i);
+    return m ? m[1] + ' MHz' : s;
+  }
+  /** Potencia como en el router: Baja / Media / Alta segun los niveles que acepta. */
+  potTxt(v: any, opciones?: string[]): string {
+    const n = Number(v);
+    if (isNaN(n)) return String(v || '—');
+    if (n < 0) return 'Automática';
+    const ops = (opciones || []).map(Number).filter((x) => !isNaN(x) && x >= 0).sort((a, b) => a - b);
+    if (ops.length === 3) return (n === ops[0] ? 'Baja' : n === ops[1] ? 'Media' : n === ops[2] ? 'Alta' : n + ' %') + ' (' + n + ' %)';
+    if (ops.length === 2) return (n === ops[0] ? 'Baja' : n === ops[1] ? 'Alta' : n + ' %') + ' (' + n + ' %)';
+    return n >= 90 ? 'Alta (' + n + ' %)' : n >= 45 ? 'Media (' + n + ' %)' : 'Baja (' + n + ' %)';
+  }
+  nuevoContrato = '';
   wifiCanal: number = 1;
+  wifiBanda = '2.4GHz';
+  bandas = signal<any[]>([]);
+  bandaTxt(b: any): string { return b === '5GHz' ? '5 GHz' : b === '2.4GHz' ? '2,4 GHz' : b === '6GHz' ? '6 GHz' : 'WiFi'; }
+  bandasDisponibles(): string[] {
+    const bs = this.bandas().map((x) => x.banda).filter((x) => x === '2.4GHz' || x === '5GHz');
+    return bs.length ? Array.from(new Set(bs)) : ['2.4GHz', '5GHz'];
+  }
+  abrirCanal(banda?: string | null) {
+    this.wifiBanda = banda && this.bandasDisponibles().includes(banda) ? banda : this.bandasDisponibles()[0];
+    const actual = Number(this.bandas().find((x) => x.banda === this.wifiBanda)?.canal);
+    this.wifiCanal = actual > 0 ? actual : (this.wifiBanda === '5GHz' ? 36 : 1);
+    this.wifiEdit.set('canal');
+  }
+  /** Hay una lectura del router en curso (ficha o conectados). */
+  leyendo(): boolean {
+    return (this.tareas() || []).some((t: any) => (t.taskType === 'GET_SUPPORT' || t.taskType === 'GET_HOSTS')
+      && ['PENDING', 'SENT'].includes(String(t.status || '').toUpperCase()));
+  }
+  hostsVacioTxt(d: any): string {
+    const pend = (this.tareas() || []).some((t: any) => t.taskType === 'GET_HOSTS' && ['PENDING', 'SENT'].includes(String(t.status || '').toUpperCase()));
+    if (pend) return 'Leyendo los conectados del router…';
+    if (d?.hostsAt) return 'No hay equipos conectados en este momento (leído ' + this.rel(d.hostsAt) + ').';
+    return 'Todavía no se leyeron los conectados de este router.';
+  }
+  loadBandas(contrato: string) { this.api.acsWifiBandas(contrato).subscribe({ next: (r) => this.bandas.set(r || []), error: () => this.bandas.set([]) }); }
   canales24 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
   canales5 = [36, 40, 44, 48, 52, 56, 60, 64, 100, 104, 108, 112, 116, 120, 124, 128, 132, 136, 140, 149, 153, 157, 161, 165];
   private openSet = new Set<number>();
   private timer: any = null;
 
   ngOnInit() { this.load(); this.loadDevices(); this.timer = setInterval(() => this.tick(), 8000); }
-  private tick() { this.loadDevices(); const d = this.selDevice(); if (d && d.contrato) { this.loadTareas(d.contrato); if (this.hostsOpen()) this.loadHosts(d.contrato); } }
+  private tick() { this.loadDevices(); const d = this.selDevice(); if (d && d.contrato) { this.loadTareas(d.contrato); this.loadBandas(d.contrato); if (this.hostsOpen()) this.loadHosts(d.contrato); } }
   loadTareas(contrato: string) { this.api.acsTareas(contrato).subscribe({ next: (t) => this.tareas.set(t || []), error: () => {} }); }
   toggleHosts(d: any) { const o = !this.hostsOpen(); this.hostsOpen.set(o); if (o && d.contrato) { this.loadHosts(d.contrato); this.leerHosts(d); } }
   loadHosts(contrato: string) { this.api.acsHosts(contrato).subscribe({ next: (r) => { try { this.hosts.set(r && r.hostsJson ? JSON.parse(r.hostsJson) : []); } catch { this.hosts.set([]); } }, error: () => this.hosts.set([]) }); }
@@ -524,6 +817,20 @@ export class AcsConfig implements OnInit, OnDestroy {
       error: (e: any) => this.pushMsg.set((e?.error?.mensaje || 'No se pudo encolar')),
     });
   }
+  abrirContrato(d: any) { this.nuevoContrato = d.contrato || ''; this.wifiEdit.set('contrato'); }
+  guardarContrato(d: any, quitar: boolean) {
+    const c = quitar ? '' : (this.nuevoContrato || '').trim();
+    if (!quitar && !c) { this.notify.error('Escribe el contrato.'); return; }
+    this.api.acsAsignarContrato(d.id, c).subscribe({
+      next: (r: any) => {
+        const lib = r && r.liberados ? ` (${r.liberados} router(s) que lo tenían quedaron sin contrato)` : '';
+        this.notify.ok((quitar ? 'Contrato quitado.' : 'Contrato cambiado.') + lib);
+        this.wifiEdit.set(null); this.tareas.set([]); this.loadDevices();
+        if (c) this.loadTareas(c);
+      },
+      error: (e: any) => this.notify.error(e?.error?.mensaje || 'No se pudo cambiar el contrato.'),
+    });
+  }
   asignarContrato(d: any) {
     const c = (this.asignar[d.id] || '').trim();
     if (!c) return;
@@ -534,8 +841,59 @@ export class AcsConfig implements OnInit, OnDestroy {
   }
 
   refresh(d: any) { this.api.acsRefresh(d.contrato).subscribe({ next: () => this.notify.ok('Refrescar encolado.'), error: (e: any) => this.notify.error(e?.message || 'No se pudo encolar.') }); }
-  reboot(d: any) { this.api.acsReboot(d.contrato).subscribe({ next: () => this.notify.ok('Reinicio encolado.'), error: (e: any) => this.notify.error(e?.message || 'No se pudo encolar.') }); }
-  connreq(d: any) { this.api.acsConnReq(d.contrato).subscribe({ next: () => this.notify.ok('Connection Request enviado.'), error: (e: any) => this.notify.error(e?.message || 'No se pudo enviar.') }); }
+  reboot(d: any) {
+    this.wifiEdit.set(null);
+    this.api.acsReboot(d.contrato).subscribe({
+      next: () => { this.notify.ok('Reinicio enviado al router.', 'Reiniciando'); if (d.contrato) this.loadTareas(d.contrato); },
+      error: (e: any) => this.notify.error(e?.message || 'No se pudo enviar el reinicio.'),
+    });
+  }
+
+  /** Estado del ultimo reinicio (barra de color dentro de la ficha). */
+  reinicio(d: any): { cls: string; icon: string; titulo: string; txt: string } | null {
+    const t = (this.tareas() || []).filter((x: any) => x.taskType === 'REBOOT')
+      .sort((a: any, b: any) => this.tms(b.createdAt) - this.tms(a.createdAt))[0];
+    if (!t) return null;
+    const ahora = Date.now(), creada = this.tms(t.createdAt);
+    if (ahora - creada > 15 * 60000) return null;
+    const st = String(t.status || '').toUpperCase();
+    if (st === 'PENDING' || st === 'SENT')
+      return { cls: 'wait', icon: 'pi-clock', titulo: 'Reinicio enviado', txt: 'Esperando que el router lo reciba…' };
+    if (st === 'ERROR' || st === 'EXPIRED')
+      return { cls: 'err', icon: 'pi-exclamation-triangle', titulo: 'No se pudo reiniciar', txt: t.errorMessage || 'El router no recibió la orden.' };
+    const fin = this.tms(t.completedAt) || creada, boot = this.tms(d?.lastBootAt);
+    if (boot && boot >= fin - 5000) {
+      return ahora - boot < 3 * 60000
+        ? { cls: 'ok', icon: 'pi-check-circle', titulo: 'Router reiniciado', txt: 'Volvió a conectarse ' + this.rel(d.lastBootAt) + '.' }
+        : null;
+    }
+    const seg = Math.max(0, Math.round((ahora - fin) / 1000));
+    if (seg > 300) return { cls: 'err', icon: 'pi-exclamation-triangle', titulo: 'El router no volvió', txt: 'Pasaron más de 5 min desde el reinicio: revisar energía o fibra.' };
+    return { cls: 'run', icon: 'pi-spin pi-spinner', titulo: 'Reiniciando el router…', txt: 'Vuelve en 1 a 2 minutos (' + seg + ' s). El cliente está sin internet mientras tanto.' };
+  }
+
+  /** Nivel de señal 1-4 (dBm negativos o porcentaje). 0 = sin dato. */
+  senalNivel(v: any): number {
+    const n = Number(String(v ?? '').trim());
+    if (v == null || String(v).trim() === '' || isNaN(n)) return 0;
+    if (n < 0) return n >= -55 ? 4 : n >= -67 ? 3 : n >= -75 ? 2 : 1;
+    return n >= 70 ? 4 : n >= 50 ? 3 : n >= 30 ? 2 : 1;
+  }
+  senalTxt(v: any): string {
+    const n = Number(String(v ?? '').trim()), nv = this.senalNivel(v);
+    const pal = ['', 'Mala', 'Regular', 'Buena', 'Excelente'][nv];
+    return (n < 0 ? n + ' dBm' : n + ' %') + ' · ' + pal;
+  }
+  connreq(d: any) {
+    this.api.acsConnReq(d.contrato).subscribe({
+      next: (r: any) => {
+        const txt = (r && r.mensaje) || 'Connection Request enviado.';
+        if (r && r.contacted === false) this.notify.error(txt, 'El router no contestó'); else this.notify.ok(txt, 'Router contactado');
+        if (d.contrato) setTimeout(() => this.loadTareas(d.contrato), 4000);
+      },
+      error: (e: any) => this.notify.error(e?.message || 'No se pudo enviar.'),
+    });
+  }
 
   // --- Explorador de parámetros (auto-descubrimiento multimarca) ---
   arbolOpen = signal(false);
@@ -584,22 +942,28 @@ export class AcsConfig implements OnInit, OnDestroy {
     });
   }
   optimizar(d: any) { this.api.acsWifiOptimizar(d.contrato).subscribe({ next: () => { this.notify.ok('Optimización WiFi encolada: canal automático + potencia máxima.'); if (d.contrato) this.loadTareas(d.contrato); }, error: (e: any) => this.notify.error(e?.message || 'No se pudo encolar.') }); }
-  taskName(t: any): string { const m: any = { REBOOT:'Reiniciar', GET_PARAMETERS:'Refrescar', SET_WIFI_NAME:'Cambiar nombre WiFi', SET_WIFI_PASSWORD:'Cambiar clave WiFi', PUSH_MGMT:'Empujar config', OPTIMIZE_WIFI:'Optimizar WiFi', GET_HOSTS:'Leer conectados', DISCOVER:'Explorar parámetros' }; return m[t?.taskType] || t?.taskType || '—'; }
+  taskName(t: any): string { const m: any = { SET_WIFI_RADIO:'Ancho y potencia WiFi', DISCOVER_DHCP:'Buscar lista de equipos (DHCP)', REBOOT:'Reiniciar', GET_PARAMETERS:'Refrescar', SET_WIFI_NAME:'Cambiar nombre WiFi', SET_WIFI_PASSWORD:'Cambiar clave WiFi', PUSH_MGMT:'Empujar config', OPTIMIZE_WIFI:'Optimizar WiFi', GET_HOSTS:'Leer conectados', DISCOVER:'Explorar parámetros', SET_WIFI_CHANNEL:'Cambiar canal WiFi', GET_SUPPORT:'Leer ficha del router', SET_CONNREQ:'Clave de contacto del NOC', SET_INFORM:'Reporte cada 5 min' }; return m[t?.taskType] || t?.taskType || '—'; }
   taskLabel(s: any): string { const m: any = { PENDING:'pendiente', SENT:'enviado', DONE:'hecho', ERROR:'error', EXPIRED:'expirado' }; return m[String(s||'').toUpperCase()] || String(s||'—').toLowerCase(); }
   taskCls(s: any): string { const v = String(s||'').toUpperCase(); const k = v==='DONE'?'ok':v==='ERROR'?'err':v==='SENT'?'snt':v==='EXPIRED'?'exp':'pend'; return 'tst ' + k; }
-  wifiNom(d: any) { const v = this.wifiNombre.trim(); if (!v) return; this.api.acsWifiNombre(d.contrato, v).subscribe({ next: () => { this.notify.ok('Cambio de nombre WiFi encolado.'); this.wifiEdit.set(null); this.loadDevices(); if (d.contrato) this.loadTareas(d.contrato); }, error: (e: any) => this.notify.error(e?.message || 'No se pudo encolar.') }); }
+  wifiNom(d: any) { const v = this.wifiNombre.trim(); if (!v) return; this.api.acsWifiNombre(d.contrato, v, this.editBanda || undefined).subscribe({ next: () => { this.notify.ok('Cambio de nombre WiFi encolado.'); this.wifiEdit.set(null); this.loadDevices(); if (d.contrato) this.loadTareas(d.contrato); }, error: (e: any) => this.notify.error(e?.message || 'No se pudo encolar.') }); }
   wifiCanalGuardar(d: any) {
     const c = Number(this.wifiCanal);
     if (!c) { this.notify.error('Elige un canal.'); return; }
-    this.api.acsWifiCanal(d.contrato, c).subscribe({
+    this.api.acsWifiCanal(d.contrato, c, this.wifiBanda).subscribe({
       next: () => { this.notify.ok('Cambio de canal WiFi encolado (y canal autom\u00e1tico apagado).'); this.wifiEdit.set(null); this.loadDevices(); if (d.contrato) this.loadTareas(d.contrato); },
       error: (e: any) => this.notify.error(e?.message || 'No se pudo encolar.') });
   }
 
-  wifiPass(d: any) { const v = this.wifiClave.trim(); if (v.length < 8) { this.notify.error('La clave WiFi debe tener al menos 8 caracteres.'); return; } this.api.acsWifiClave(d.contrato, v).subscribe({ next: () => { this.notify.ok('Cambio de clave WiFi encolado.'); this.wifiClave = ''; this.wifiEdit.set(null); this.loadDevices(); if (d.contrato) this.loadTareas(d.contrato); }, error: (e: any) => this.notify.error(e?.message || 'No se pudo encolar.') }); }
+  wifiPass(d: any) { const v = this.wifiClave.trim(); if (v.length < 8) { this.notify.error('La clave WiFi debe tener al menos 8 caracteres.'); return; } this.api.acsWifiClave(d.contrato, v, this.editBanda || undefined).subscribe({ next: () => { this.notify.ok('Cambio de clave WiFi encolado.'); this.wifiClave = ''; this.wifiEdit.set(null); this.loadDevices(); if (d.contrato) this.loadTareas(d.contrato); }, error: (e: any) => this.notify.error(e?.message || 'No se pudo encolar.') }); }
 
   // --- modal ---
-  openModal(d: any) { this.sel.set(d.id); this.wifiNombre = d.ssid || ''; this.wifiClave = ''; this.tareas.set([]); this.hosts.set([]); this.hostsOpen.set(false); this.wifiEdit.set(null); if (d.contrato) this.loadTareas(d.contrato); }
+  openModal(d: any) {
+    this.bandas.set([]); if (d.contrato) this.loadBandas(d.contrato);
+    // Abrir la ficha = leer el router en vivo (ficha completa + conectados) y llamarlo ya.
+    if (d.contrato) this.api.acsEnVivo(d.contrato).subscribe({
+      next: (r: any) => { if (r && r.contacted === false && r.mensaje) this.notify.error(r.mensaje, 'El router no contesta'); this.loadTareas(d.contrato); },
+      error: () => {},
+    }); this.sel.set(d.id); this.wifiNombre = d.ssid || ''; this.wifiClave = ''; this.tareas.set([]); this.hosts.set([]); this.hostsOpen.set(true); this.masOpen.set(false); this.verTodo.set(false); this.wifiEdit.set(null); if (d.contrato) { this.loadTareas(d.contrato); this.loadHosts(d.contrato); } }
   closeModal() { this.sel.set(null); }
   selDevice(): any { const id = this.sel(); if (id == null) return null; return this.devices().find((d) => d.id === id) || null; }
 

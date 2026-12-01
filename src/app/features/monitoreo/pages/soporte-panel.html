@@ -1,0 +1,503 @@
+<div class="sp" [class.sp-full]="vista() === 'ticket'">
+
+  <!-- ============================================================ PANEL -->
+  @if (vista() === 'panel') {
+    <!-- Barra superior: menú, título, buscador global y actualizar. -->
+    <header class="pg-bar">
+      <button class="icon-btn ham" (click)="chrome.toggleMenu(); parar($event)" aria-label="Menú" title="Menú"><i class="pi pi-bars"></i></button>
+      <div class="pg-tit">
+        <h1>Soporte</h1>
+        <p>{{ totalMio() }} asignados a usted
+          @if (haceCuanto()) { · <span class="klive"><i></i>{{ haceCuanto() }}</span> }
+        </p>
+      </div>
+      <div class="search pg-search">
+        <i class="pi pi-search"></i>
+        <input [(ngModel)]="q" (keydown.enter)="buscar()" placeholder="Buscar cliente, cédula, contrato, ticket o móvil" aria-label="Buscar" />
+        @if (q) { <button class="icon-btn xs" (click)="q=''; buscar()" aria-label="Limpiar"><i class="pi pi-times"></i></button> }
+      </div>
+      <button class="icon-btn" (click)="refrescarTodo()" title="Actualizar ahora" aria-label="Actualizar"><i class="pi pi-refresh" [class.pi-spin]="cargandoTablero() || cargandoLista()"></i></button>
+    </header>
+
+    @if (errorTablero()) {
+      <div class="alert"><i class="pi pi-exclamation-triangle"></i> {{ errorTablero() }} <button class="kb sm" (click)="cargarTablero()">Reintentar</button></div>
+    }
+
+    <section class="tiles">
+      @if (cargandoTablero() && !tiles().length) {
+        @for (i of [1,2,3,4,5,6]; track i) { <div class="tile sk"></div> }
+      }
+      @for (t of tiles(); track t.orden) {
+        <div class="tile" [class.on]="esActivo(t)" [style.--c]="color(t)"
+             (click)="abrirGrupo(t)" (keydown.enter)="abrirGrupo(t)" tabindex="0" role="button" [attr.aria-label]="'Abrir tickets ' + t.detalle">
+          <div class="tile-top">
+            <span class="tile-dot"></span>
+            <span class="tile-name" [title]="t.detalle">{{ capital(t.detalle) }}</span>
+            @if (t.items.length > 1) {
+              <button class="icon-btn xs" (click)="toggleMenu(t, $event)" title="Ver un estado" aria-label="Ver un estado"><i class="pi pi-ellipsis-h"></i></button>
+            }
+          </div>
+          <div class="tile-num">{{ t.contador }}</div>
+          @if (t.orden !== 1) {
+            <button class="tile-mio" (click)="abrirMio(t, $event)" [class.has]="t.mio > 0">Míos <b>{{ t.mio }}</b></button>
+          } @else {
+            <span class="tile-mio static">Por atender</span>
+          }
+          @if (menu() === t.orden) {
+            <div class="menu" (click)="parar($event)">
+              @for (it of t.items; track it.id) {
+                <button (click)="abrirEstado(t, it, $event)"><span>{{ capital(it.estado) }}</span><b>{{ it.contador }}</b></button>
+              }
+            </div>
+          }
+        </div>
+      }
+    </section>
+
+    @if (sel(); as s) {
+      <section class="card lst">
+        <div class="list-head">
+          <div class="list-title">
+            <h2>{{ capital(s.titulo) }}</h2>
+            @if (pagina(); as p) { <span class="count">{{ p.total }}</span> }
+            @if (s.modo === 'mio') { <span class="tag">Míos y derivados a mí</span> }
+          </div>
+        </div>
+
+        <div class="filters">
+          <div class="kseg" role="tablist">
+            @for (f of fechas; track f.v) {
+              <button [class.on]="opf === f.v" (click)="cambiarFecha(f.v)">{{ f.t }}</button>
+            }
+          </div>
+          @if (opf === '6') {
+            <div class="range">
+              <input type="date" [(ngModel)]="fi" [max]="ff || hoyIso()" aria-label="Desde" />
+              <span>a</span>
+              <input type="date" [(ngModel)]="ff" [min]="fi" [max]="hoyIso()" aria-label="Hasta" />
+              <button class="kb sm" [disabled]="!fi || !ff" (click)="aplicarRango()">Aplicar</button>
+            </div>
+          }
+          <span class="grow"></span>
+          <label class="size">Mostrar
+            <select [(ngModel)]="registros" (ngModelChange)="cambiarRegistros()">
+              <option [ngValue]="10">10</option><option [ngValue]="25">25</option><option [ngValue]="50">50</option><option [ngValue]="100">100</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="sp-tabla-wrap" [class.loading]="cargandoLista()">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th class="w-tk">Ticket</th><th>Cliente</th><th>Requerimiento</th>
+                <th class="c">Prior.</th><th>Tiempo</th><th>Última gestión</th><th class="w-por">Ingresó</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (t of pagina()?.items || []; track t.id_tic_ticket) {
+                @let ag = agenda(t);
+                @let tr = transcurrido(t);
+                <tr (click)="clicFila(t)" [class.resaltado]="t['con_comportamiento'] === 'c'" [class.nuevo]="(t['id_tic_estado'] ?? t['id_tic_estado_fk']) == 1"
+                    [class.vencida]="ag.nivel === 'vencida'" tabindex="0" (keydown.enter)="clicFila(t)">
+                  <td><span class="mono strong">#{{ t.id_tic_ticket }}</span><small class="mono">{{ t['con'] ? 'C-' + t['con'] : '' }}</small></td>
+                  <td class="cli"><b>{{ titulo(t['nombre']) }}</b><small>{{ t['ruc'] }}</small></td>
+                  <td><span class="req" [class.r5]="esRequer5(t)" [title]="requerTitulo(t)">{{ capital(t['requerimiento']) }}</span></td>
+                  <td class="c"><span class="prio" [style.--p]="prioridadColor(t)" [title]="t['prioridad_desc'] || ''">{{ t['prioridad'] ?? '–' }}</span></td>
+                  <td><span class="time" [attr.data-n]="tr.nivel">{{ tr.txt }}</span></td>
+                  <td class="est">
+                    <span [class.ret]="ag.retorno">{{ capital(estadoTxt(t)) }}</span>
+                    <small>
+                      @if (estadoUsuario(t)) { {{ estadoUsuario(t) }} }
+                      @if (ag.fec) { <span class="ag" [attr.data-n]="ag.nivel" [title]="agendaTitulo(ag)"><i class="pi pi-calendar"></i> {{ hm(ag.fec) }} · {{ dm(ag.fec) }}</span> }
+                    </small>
+                  </td>
+                  <td class="por">{{ t['usuario_gen'] }}</td>
+                </tr>
+              } @empty {
+                @if (!cargandoLista()) {
+                  <tr class="vacio"><td colspan="7"><i class="pi pi-inbox"></i><div>No hay tickets con este filtro</div></td></tr>
+                }
+              }
+              @if (cargandoLista() && !(pagina()?.items?.length)) {
+                @for (i of [1,2,3,4,5]; track i) { <tr class="sk-row"><td colspan="7"><span></span></td></tr> }
+              }
+            </tbody>
+          </table>
+        </div>
+
+        @if (pagina(); as p) {
+          @if (p.paginas > 1) {
+            <div class="pager">
+              <span>Página {{ p.pagina }} de {{ p.paginas }}</span>
+              <span class="grow"></span>
+              <button (click)="irPagina(p.pagina - 1)" [disabled]="p.pagina === 1" aria-label="Anterior"><i class="pi pi-angle-left"></i></button>
+              @for (n of paginas(); track n) { <button [class.on]="n === p.pagina" (click)="irPagina(n)">{{ n }}</button> }
+              <button (click)="irPagina(p.pagina + 1)" [disabled]="p.pagina === p.paginas" aria-label="Siguiente"><i class="pi pi-angle-right"></i></button>
+            </div>
+          }
+        }
+      </section>
+    }
+  }
+
+  <!-- ============================================================ TICKET -->
+  @if (vista() === 'ticket') {
+    @if (cargandoTicket()) {
+      <div class="card loading-box"><i class="pi pi-spin pi-spinner"></i> Abriendo ticket…</div>
+    }
+
+    @if (tk(); as t) {
+      <!-- Ticket: a la izquierda TODO lo del ticket (cabecera, cliente, gestión, actividad); a la
+           derecha el chat de Omni, igual que en Omni, a todo el alto. -->
+      <section class="tk tv" [style.height.px]="altoTk()">
+        <!-- ===== panel del ticket ===== -->
+        <aside class="card tv-side">
+          <header class="tv-head">
+            <div class="tv-nav">
+              <button class="icon-btn ham" (click)="chrome.toggleMenu(); parar($event)" aria-label="Menú" title="Menú"><i class="pi pi-bars"></i></button>
+              <button class="icon-btn" (click)="volver()" aria-label="Volver a Soporte" title="Volver a Soporte"><i class="pi pi-arrow-left"></i></button>
+              <span class="mono tv-id">Ticket #{{ campo('id_tic_ticket') }}</span>
+              <span class="grow"></span>
+              @if (enAtencion()) {
+                <div class="dd">
+                  <button class="kb primary sm" [disabled]="!!motivoNoCierre()" [title]="motivoNoCierre()" (click)="toggleMenuCierre($event)">
+                    <i class="pi pi-check-circle"></i> Cerrar ticket <i class="pi pi-chevron-down sm"></i>
+                  </button>
+                  @if (menuCierre()) {
+                    <div class="menu right" (click)="parar($event)">
+                      @for (c of cierres(); track c.txt) {
+                        <button (click)="elegirCierre(c)" [class.danger]="c.forzar">
+                          <i class="pi" [class.pi-check]="!c.orden && !c.forzar" [class.pi-wrench]="c.orden" [class.pi-ban]="c.forzar"></i>
+                          <span>{{ c.txt }}@if (c.ayuda) { <small>{{ c.ayuda }}</small> }</span>
+                        </button>
+                      }
+                    </div>
+                  }
+                </div>
+              } @else {
+                <span class="pill muted"><i class="pi pi-lock"></i> Solo lectura</span>
+              }
+            </div>
+            <div class="tv-title">
+              <h1 [title]="capital(campo('requerimiento'))">{{ capital(campo('requerimiento')) || 'Soporte' }}</h1>
+              @if (abiertoHace()) {
+                <span class="semaforo" [attr.data-n]="semaforo()" [title]="semaforoTxt()"><i></i>Abierto hace {{ abiertoHace() }}</span>
+              }
+            </div>
+            <div class="tv-meta">
+              <span class="pill kst">{{ capital(estadoTicketTxt()) }}</span>
+              @if (prioridadActual(); as p) { <span class="pill" [style.--p]="prioridadColor(p)"><i class="kdot"></i>{{ capital(p.valor) }}</span> }
+              @if (campo('usuario_gen')) { <span class="m" [title]="fmt(campo('fec_gen'))"><i class="pi pi-user"></i> {{ campo('usuario_gen') }}</span> }
+            </div>
+          </header>
+
+          <div class="tv-scroll">
+            <!-- cliente -->
+            <section class="tv-sec">
+              <dl class="tv-facts">
+                <div><dt>Servicio</dt><dd><i class="state" [class.ok]="servicioActivo()"></i>{{ capital(campo('estado_servicio')) || '—' }}</dd></div>
+                <div class="sig" [attr.data-n]="senal()?.nivel || ''"><dt>Señal
+                    <button class="icon-btn xs" (click)="leerSenal()" [disabled]="senalCargando() || !campo('con')" aria-label="Leer señal" title="Leer señal ahora"><i class="pi pi-refresh" [class.pi-spin]="senalCargando()"></i></button></dt>
+                  <dd>
+                    @if (senal(); as s) { <span [title]="senalDetalle(s)"><em>{{ num(s.rx) }}</em> dBm · {{ nivelTxt(s.nivel) }}</span> }
+                    @else if (senalCargando()) { <span class="mu">Consultando…</span> }
+                    @else if (senalErr()) { <span class="bad" [title]="senalErr()"><i class="pi pi-exclamation-triangle"></i> Sin lectura</span> }
+                    @else { <span class="mu">—</span> }
+                  </dd></div>
+                <div class="full"><dt>Plan</dt><dd>{{ capital(campo('plan')) || '—' }}</dd></div>
+                <div><dt>Vencido</dt><dd><button class="lnk" (click)="verCxc($event)" title="Ver el detalle de la deuda"><b [class.debe]="(t.vencido || 0) > 0">{{ dinero(t.vencido) }}</b><i class="pi pi-chevron-right"></i></button></dd></div>
+                <div><dt>Prioridad</dt><dd class="prio-ed">
+                  <select [(ngModel)]="prioridadSel" aria-label="Prioridad">
+                    <option [ngValue]="null" disabled>Sin prioridad</option>
+                    @for (p of t.prioridades; track p.id) { <option [ngValue]="p.id">{{ capital(p.valor) }}</option> }
+                  </select>
+                  @if (prioridadCambiada()) {
+                    <button class="icon-btn xs ok" (click)="guardarPrioridad()" aria-label="Guardar prioridad"><i class="pi pi-check"></i></button>
+                    <button class="icon-btn xs" (click)="cancelarPrioridad()" aria-label="Cancelar"><i class="pi pi-times"></i></button>
+                  }
+                </dd></div>
+                <div class="full"><dt>Ubicación</dt><dd>
+                  @if (gps()) { <a class="lnk" [href]="mapa()" target="_blank" rel="noopener" title="Ver en el mapa"><i class="pi pi-map-marker"></i></a> }
+                  {{ ubicacion() || capital(campo('direccion')) || '—' }}</dd></div>
+              </dl>
+            </section>
+
+            <!-- gestión -->
+            <section class="tv-sec tv-gest">
+              @if (enAtencion()) {
+                <div class="comp-tabs" role="tablist" [class.off]="!contactado()">
+                  <button role="tab" [class.on]="modo() === 'resultado'" (click)="cambiarModo('resultado')" [disabled]="!contactado()"><i class="pi pi-phone"></i> Resultado</button>
+                  @if (diagnosticos().length) {
+                    <button role="tab" [class.on]="modo() === 'diagnostico'" (click)="cambiarModo('diagnostico')" [disabled]="!contactado()"><i class="pi pi-list-check"></i> Diagnóstico</button>
+                  }
+                  <button role="tab" [class.on]="modo() === 'nota'" (click)="cambiarModo('nota')" [disabled]="!contactado()"><i class="pi pi-pencil"></i> Nota</button>
+                  <button role="tab" [class.on]="modo() === 'agenda'" (click)="cambiarModo('agenda')" [disabled]="!contactado()"><i class="pi pi-calendar-plus"></i> Agendar</button>
+                  <button role="tab" [class.on]="modo() === 'escalar'" (click)="cambiarModo('escalar')" [disabled]="!contactado()"><i class="pi pi-share-alt"></i> Escalar</button>
+                </div>
+
+                @if (contactado()) {
+                  <div class="comp-body">
+                    @if (modo() === 'resultado') {
+                      <div class="opts">
+                        @for (r of resultados; track r.id) {
+                          <button class="opt" [class.on]="selAccion() === r.id" (click)="elegir(r.id)" [attr.aria-pressed]="selAccion() === r.id"><i class="pi" [class]="'pi ' + r.ic"></i>{{ r.txt }}</button>
+                        }
+                      </div>
+                    }
+                    @if (modo() === 'diagnostico') {
+                      <div class="opts">
+                        @for (r of diagnosticos(); track r.id) {
+                          <button class="opt" [class.on]="selAccion() === r.id" (click)="elegir(r.id)" [attr.aria-pressed]="selAccion() === r.id"><i class="pi pi-check-square"></i>{{ r.txt }}</button>
+                        }
+                      </div>
+                    }
+                    @if (modo() === 'agenda') {
+                      <div class="ag-row">
+                        <label class="fld"><span>Fecha</span><input type="date" [(ngModel)]="agFecha" [min]="hoyIso()" [max]="maxIso()" /></label>
+                        <label class="fld"><span>Hora</span><input type="time" [(ngModel)]="agHora" /></label>
+                        <div class="quick">
+                          <button (click)="agendaRapida(30)">+30 min</button><button (click)="agendaRapida(60)">+1 h</button>
+                          <button (click)="agendaRapida(120)">+2 h</button><button (click)="agendaRapida(1440)">Mañana</button>
+                        </div>
+                      </div>
+                    }
+                    @if (modo() === 'escalar') {
+                      <div class="pick-wrap">
+                        <div class="search sm"><i class="pi pi-search"></i><input [(ngModel)]="derivarFiltro" placeholder="Buscar usuario o departamento" aria-label="Buscar destino" /></div>
+                        <div class="pick">
+                          @for (d of derivadosFiltrados(); track d.id) {
+                            <button [class.on]="derivar === '' + d.id" (click)="derivar = '' + d.id"><span>{{ titulo(d.valor) }}</span><small>{{ d['tipo'] }}</small></button>
+                          } @empty { <p class="muted pad">Sin resultados</p> }
+                        </div>
+                      </div>
+                    }
+                    <textarea class="ta" rows="3" [(ngModel)]="obs" [attr.maxlength]="maxObs()" aria-label="Observación"
+                              [placeholder]="modo() === 'nota' ? 'Escriba la nota…' : modo() === 'agenda' ? 'Motivo de la agenda (obligatorio)…' : 'Observación (opcional)…'"></textarea>
+                    <div class="comp-foot">
+                      <span class="muted">{{ obs.length }}/{{ maxObs() }}</span>
+                      <span class="grow"></span>
+                      <button class="kb primary" [disabled]="!puedeGuardar()" (click)="guardarComposer()">
+                        @if (guardando()) { <i class="pi pi-spin pi-spinner"></i> } {{ textoGuardar() }}
+                      </button>
+                    </div>
+                  </div>
+                }
+              } @else {
+                <div class="gest-off"><i class="pi pi-lock"></i><b>Ticket cerrado</b><span>Solo se puede consultar su actividad.</span></div>
+              }
+
+            </section>
+
+            <!-- actividad -->
+            <section class="tv-sec tv-act">
+              <div class="tabs" role="tablist">
+                <button role="tab" [class.on]="tab() === 'actual'" (click)="verTab('actual')">Actividad <span>{{ logsTicket().length }}</span></button>
+                <button role="tab" [class.on]="tab() === 'historial'" (click)="verTab('historial')">Anteriores</button>
+                <button role="tab" [class.on]="tab() === 'equipos'" (click)="verTab('equipos')">Equipos y materiales</button>
+              </div>
+
+              <div class="col-scroll">
+                @if (tab() === 'actual') {
+                  <ol class="feed">
+                    @for (l of logsTicket(); track $index) {
+                      <li [attr.data-t]="tipoLog(l)">
+                        <i class="feed-ic pi" [class]="'feed-ic pi ' + icoLog(l)"></i>
+                        <div class="feed-b"><b>{{ capital(l.accion) }}</b>@if (l.observacion) { <span class="obs">{{ l.observacion }}</span> }@if (l.agenda_fec) { <span class="ag" data-n="futura"><i class="pi pi-calendar"></i> {{ fmt(l.agenda_fec) }}</span> }</div>
+                        <span class="feed-m" [title]="fmt(l.fecha)">{{ l.usuario }} · {{ relativo(l.fecha) }}</span>
+                      </li>
+                    } @empty { <li class="muted pad">Sin movimientos.</li> }
+                  </ol>
+                }
+
+                @if (tab() !== 'actual' && histCargando()) { <p class="muted pad"><i class="pi pi-spin pi-spinner"></i> Cargando…</p> }
+
+                @if (tab() === 'historial' && hist(); as h) {
+                  <div class="hist">
+                    @for (x of h.tickets; track x.id_tic_ticket) {
+                      <div class="hist-i" [class.open]="histAbierto() === x.id_tic_ticket">
+                        <button class="hist-h" (click)="toggleHist(x.id_tic_ticket)" [attr.aria-expanded]="histAbierto() === x.id_tic_ticket">
+                          <span class="mono">#{{ x.id_tic_ticket }}</span>
+                          <b>{{ capital(x.requerimiento) }}</b>
+                          <span class="pill sm">{{ capital(x.estado) }}</span>
+                          <span class="grow"></span>
+                          <span class="muted">{{ fmt(x.fec_gen) }}</span>
+                          <i class="pi" [class.pi-chevron-down]="histAbierto() !== x.id_tic_ticket" [class.pi-chevron-up]="histAbierto() === x.id_tic_ticket"></i>
+                        </button>
+                        @if (histAbierto() === x.id_tic_ticket) {
+                          <ol class="feed sm">
+                            @for (l of x.logs; track $index) {
+                              <li [attr.data-t]="tipoLog(l)">
+                                <i class="feed-ic pi" [class]="'feed-ic pi ' + icoLog(l)"></i>
+                                <div class="feed-b"><b>{{ capital(l.accion) }}</b>@if (l.observacion) { <span class="obs">{{ l.observacion }}</span> }</div>
+                                <span class="feed-m">{{ l.usuario }} · {{ fmt(l.fecha) }}</span>
+                              </li>
+                            }
+                          </ol>
+                        }
+                      </div>
+                    } @empty { <p class="muted pad">El cliente no tiene otros tickets.</p> }
+                  </div>
+                }
+
+                @if (tab() === 'equipos' && hist(); as h) {
+                  <!-- Checklist: se ve sólo lo marcado (equipos = con serie; materiales = el resto). -->
+                  <div class="eq-filtro">
+                    <label><input type="checkbox" [checked]="verEquipos()" (change)="verEquipos.set(!verEquipos())" /> Equipos <span>{{ cuentaEq(true) }}</span></label>
+                    <label><input type="checkbox" [checked]="verMateriales()" (change)="verMateriales.set(!verMateriales())" /> Materiales <span>{{ cuentaEq(false) }}</span></label>
+                  </div>
+                  <ul class="eq-list">
+                    @for (m of materialesVisibles(); track $index) {
+                      <li>
+                        <div class="eq-a"><b>{{ capital(m.articulo) }}</b>@if (m.serie) { <span class="mono">{{ m.serie }}</span> }</div>
+                        <span class="eq-m">{{ m.cantidad }} · {{ capital(m.txt_estado) }} · {{ fmt(m.fec_ingreso) }}</span>
+                      </li>
+                    } @empty {
+                      <li class="muted pad">{{ verEquipos() || verMateriales() ? 'No hay nada de lo marcado.' : 'Marque Equipos o Materiales para verlos.' }}</li>
+                    }
+                  </ul>
+                }
+              </div>
+
+            </section>
+          </div>
+        </aside>
+
+        <!-- ===== chat de Omni ===== -->
+        <section class="card tv-chat">
+          <div class="omni">
+            @if (chatSrc(); as src) {
+              <div class="omni-frame">
+                @if (omni.chatEstado() === 'cargando') {
+                  <div class="omni-wait"><i class="pi pi-spin pi-spinner"></i> Conectando con Omni…</div>
+                }
+                @if (omni.chatEstado() === 'error') {
+                  <div class="omni-wait bad"><i class="pi pi-exclamation-triangle"></i> {{ omni.chatError() }}
+                    <button class="kb sm" (click)="recargarChat()">Reintentar</button></div>
+                }
+                <iframe data-kx-omni="chat" [src]="src" allow="microphone; autoplay; clipboard-write" title="Chat de WhatsApp en Omni"></iframe>
+                @if (!chatNum() && omni.sinChat()) {
+                  <div class="chat-st over">
+                    <span class="chat-st-ic"><i class="pi pi-whatsapp"></i></span>
+                    <b>El cliente todavía no ha escrito por WhatsApp</b>
+                    <small>Si escribe por Omni, su conversación sale aquí al abrir el ticket. Para escribirle o llamarlo use Contactar.</small>
+                    @if (enAtencion()) { <button class="kb sm wa-btn" (click)="contactarAbierto.set(true)"><i class="pi pi-phone"></i><i class="pi pi-whatsapp"></i> Contactar</button> }
+                  </div>
+                }
+              </div>
+            } @else if (chatErr()) {
+              <div class="chat-st bad">
+                <span class="chat-st-ic"><i class="pi pi-exclamation-triangle"></i></span>
+                <b>No se pudo abrir el chat</b>
+                <small>{{ chatErr() }}</small>
+                <button class="kb sm" (click)="recargarChat()"><i class="pi pi-refresh"></i> Reintentar</button>
+              </div>
+            } @else {
+              <div class="chat-st">
+                <span class="chat-st-ic"><i class="pi pi-spin pi-spinner"></i></span>
+                <b>Buscando la conversación del cliente…</b>
+              </div>
+            }
+          </div>
+
+        </section>
+
+      </section>
+    }
+  }
+
+  <!-- ============================================================ contactar -->
+  <!-- Igual al «Llamar a…» de Omni, pero cada número con sus dos vías: llamada o WhatsApp. -->
+  @if (contactarAbierto()) {
+    <div class="ov" (click)="contactarAbierto.set(false)">
+      <div class="modal left ct-modal" (click)="parar($event)" role="dialog" aria-label="Contactar al cliente">
+        <div class="ct-head">
+          <b><i class="pi pi-phone"></i> Contactar a {{ titulo(campo('nombre')) || 'este cliente' }}</b>
+          <button class="icon-btn xs" (click)="contactarAbierto.set(false)" aria-label="Cerrar"><i class="pi pi-times"></i></button>
+        </div>
+        <label class="ct-lbl">Sus números</label>
+        <div class="ct-lista">
+          @for (c of contactos(); track c.numero) {
+            <div class="ct-fila" [class.on]="c.numero === chatNum()">
+              <span class="ct-col">
+                <span class="ct-num">{{ fmtTel(c.numero) }}</span>
+                <span class="ct-meta">{{ capital(c.tipo || '') || 'Número' }}@if (c.numero === chatNum()) { · <em>en el chat</em> }</span>
+              </span>
+              <button class="ct-via call" (click)="contactarPor('l', c)" [attr.aria-label]="'Llamar al ' + c.numero"><i class="pi pi-phone"></i> Llamada</button>
+              <button class="ct-via wa" (click)="contactarPor('w', c)" [attr.aria-label]="'WhatsApp al ' + c.numero"><i class="pi pi-whatsapp"></i> WhatsApp</button>
+            </div>
+          } @empty { <div class="ct-nota">El contrato no tiene números registrados.</div> }
+        </div>
+        <p class="ct-nota">Queda registrado en el ticket y se habilita la gestión.</p>
+      </div>
+    </div>
+  }
+
+  <!-- ============================================================ cierre -->
+  @if (cierreSel(); as c) {
+    <div class="ov" (click)="cierreSel.set(null)">
+      <div class="modal" (click)="parar($event)" role="dialog" [attr.aria-label]="c.txt">
+        <div class="modal-ico" [class.danger]="c.forzar"><i class="pi" [class.pi-check-circle]="!c.forzar && !c.orden" [class.pi-wrench]="c.orden" [class.pi-ban]="c.forzar"></i></div>
+        <h3>{{ c.txt }}</h3>
+        <p>{{ c.forzar ? 'El ticket se cerrará sin más gestión.' : c.orden ? 'Se cerrará el soporte y se generará la orden de trabajo para el técnico.' : 'El ticket quedará terminado y saldrá de su bandeja.' }}</p>
+        <textarea class="ta" rows="3" [(ngModel)]="obsCierre" [attr.maxlength]="maxObs()" [placeholder]="c.orden ? 'Diagnóstico para el técnico…' : 'Observación de cierre…'" aria-label="Observación de cierre"></textarea>
+        <div class="modal-f">
+          <button class="kb" (click)="cierreSel.set(null)">Cancelar</button>
+          <button class="kb" [class.danger]="c.forzar" [class.primary]="!c.forzar" [disabled]="guardando()" (click)="confirmarCierre()">
+            @if (guardando()) { <i class="pi pi-spin pi-spinner"></i> } {{ c.forzar ? 'Forzar cierre' : c.orden ? 'Cerrar y generar orden' : 'Cerrar ticket' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ============================================================ WhatsApp / SMS -->
+  @if (msg(); as m) {
+    <div class="ov" (click)="msg.set(null)">
+      <div class="modal left" (click)="parar($event)" role="dialog" [attr.aria-label]="m.medio === 'w' ? 'WhatsApp' : 'SMS'">
+        <h3>{{ m.medio === 'w' ? 'WhatsApp' : 'Mensaje de texto' }} a <span class="mono">{{ m.numero }}</span></h3>
+        <p>{{ m.medio === 'w' ? 'Se abre el chat en Omni con este texto escrito; usted lo envía desde ahí. Es opcional.' : 'Se abrirá la app de mensajes del equipo.' }}</p>
+        <textarea class="ta" rows="4" [(ngModel)]="msgTxt" maxlength="900" placeholder="Escriba el mensaje…" aria-label="Mensaje"></textarea>
+        <div class="modal-f">
+          <button class="kb" (click)="msg.set(null)">Cancelar</button>
+          <button class="kb primary" (click)="enviarMensaje()">{{ m.medio === 'w' ? 'Abrir chat' : 'Enviar SMS' }}</button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ============================================================ deuda -->
+  @if (cxcAbierto()) {
+    <div class="ov" (click)="cxcAbierto.set(false)">
+      <div class="modal wide" (click)="parar($event)" role="dialog" aria-label="Detalle de la deuda">
+        <div class="modal-h"><b>Saldo vencido</b><button class="icon-btn xs" (click)="cxcAbierto.set(false)" aria-label="Cerrar"><i class="pi pi-times"></i></button></div>
+        @if (!cxc()) { <p class="muted pad"><i class="pi pi-spin pi-spinner"></i> Cargando…</p> }
+        @else {
+          <table class="tbl mini">
+            <thead><tr><th>Documento</th><th>Número</th><th>Periodo</th><th class="r">Vencido</th></tr></thead>
+            <tbody>
+              @for (r of cxc() || []; track $index) {
+                <tr class="static"><td>{{ r.tipo }}</td><td class="mono">{{ r.numero_documento }}</td><td>{{ fmt(r.fecha) }}</td><td class="r mono">{{ num(r.cxc_deuda) }}</td></tr>
+              } @empty { <tr class="vacio"><td colspan="4">Sin deuda pendiente.</td></tr> }
+            </tbody>
+            @if ((cxc() || []).length) { <tfoot><tr><td colspan="3">Total</td><td class="r mono">{{ num(totalCxc()) }}</td></tr></tfoot> }
+          </table>
+        }
+      </div>
+    </div>
+  }
+
+  <!-- ============================================================ confirmación -->
+  @if (dlg(); as d) {
+    <div class="ov" (click)="cerrarDlg()">
+      <div class="modal" (click)="parar($event)" role="alertdialog" [attr.aria-label]="d.titulo">
+        <h3>{{ d.titulo }}</h3>
+        <p>{{ d.texto }}</p>
+        <div class="modal-f">
+          <button class="kb" (click)="cerrarDlg()">Cancelar</button>
+          <button class="kb" [class.danger]="d.peligro" [class.primary]="!d.peligro" (click)="aceptarDlg()" autofocus>{{ d.okLabel || 'Aceptar' }}</button>
+        </div>
+      </div>
+    </div>
+  }
+</div>

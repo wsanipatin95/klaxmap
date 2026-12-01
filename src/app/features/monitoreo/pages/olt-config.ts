@@ -17,7 +17,7 @@ import { NocNotify } from '../services/noc-notify';
  * usan desde Omni y el legacy con GET /api/olt-config/botonera/{onuId}. La versión de esta
  * pantalla con la botonera del cliente quedó en olt-config.ts.bak_cliente como referencia.
  */
-type Tab = 'puertos' | 'tarjetas' | 'red' | 'sistema' | 'historial';
+type Tab = 'puertos' | 'tarjetas' | 'red' | 'sistema' | 'singuardar' | 'historial';
 
 interface PuertoFila {
   nombre: string; shelf: number; slot: number; port: number;
@@ -95,6 +95,7 @@ interface PuertoFila {
             <i [class]="'pi ' + t.icono"></i> {{ t.label }}
             @if (t.id === 'puertos') { <em>{{ puertos().length }}</em> }
             @if (t.id === 'tarjetas' && tarjetasLista().length) { <em>{{ tarjetasLista().length }}</em> }
+            @if (t.id === 'singuardar' && sg()?.cambios) { <em class="warn">{{ sg()!.cambios }}</em> }
           </button>
         }
       </nav>
@@ -203,6 +204,66 @@ interface PuertoFila {
               <span class="tx"><b>Respaldos de configuración</b><small>Copias de la configuración de la OLT</small></span>
             </a>
           </div>
+        </section>
+      }
+
+      <!-- ===================== SIN GUARDAR ===================== -->
+      @if (tab() === 'singuardar') {
+        <section class="oc-card">
+          <header class="oc-ch">
+            <h2>Cambios sin guardar</h2>
+            <span class="mut">Último guardado: {{ sg()?.ultimoGuardado ? fmt(sg()!.ultimoGuardado!) + ' · ' + hace(sg()!.ultimoGuardado) : 'sin registro' }}</span>
+            <span class="sg-sp"></span>
+            <button type="button" class="oc-btn ghost sm" (click)="cargarSinGuardar()"><i class="pi pi-refresh"></i> Actualizar</button>
+          </header>
+          @if (!sg()?.filas?.length) {
+            <div class="oc-none">Todo lo que se configuró en esta OLT ya está guardado.</div>
+          } @else {
+            @if (hayPerdidos()) {
+              <div class="sg-alert"><i class="pi pi-exclamation-triangle"></i>
+                <span>La OLT se reinició y estos cambios <b>no estaban guardados</b>: ya no están en la OLT. Revísalos y reaplícalos.</span></div>
+            }
+            <div class="oc-table tall">
+              <table>
+                <thead><tr>
+                  <th style="width:36px"><input type="checkbox" [checked]="todosSel()" (change)="selTodos($any($event.target).checked)"></th>
+                  <th style="width:110px">Hora</th><th style="width:150px">Usuario</th><th>Comando</th>
+                </tr></thead>
+                <tbody>
+                  @for (f of sg()!.filas; track f.id) {
+                    <tr class="nohover" [class.sg-nav]="!f.es_cambio">
+                      <td><input type="checkbox" [checked]="sel().has(f.id)" (change)="toggleSel(f.id)"></td>
+                      <td class="mono">{{ fmt(f.ejecutado_en) }}</td>
+                      <td class="mut">{{ f.usuario || '—' }}</td>
+                      <td class="mono sg-cmd">{{ f.comando }} @if (f.perdido) { <span class="badge">Perdido</span> }</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            @if (sgPrevia(); as pv) {
+              <div class="sg-prev">
+                <b>Se mandará a la OLT, en este orden:</b>
+                <pre>{{ pv.join('\n') }}</pre>
+              </div>
+            }
+            @if (sgResultado(); as r) {
+              <div class="oc-result" [class.ok]="r.ok"><i [class]="'pi ' + (r.ok ? 'pi-check-circle' : 'pi-times-circle')"></i>
+                <div><b>{{ r.ok ? 'Cambios reaplicados' : 'No se pudo reaplicar' }}</b><small>{{ r.error || '' }}</small></div></div>
+            }
+            <div class="sg-foot">
+              <span class="mut">{{ sel().size }} de {{ sg()!.filas.length }} líneas · {{ sg()!.cambios }} cambios</span>
+              @if (!writeEnabled()) { <span class="blk">Para reaplicar, activa el envío de comandos a la OLT.</span> }
+              <span class="sg-sp"></span>
+              <button type="button" class="oc-btn ghost sm" [disabled]="!sel().size || sgCorriendo()" (click)="descartarSel()">Marcar como resuelto</button>
+              @if (!sgPrevia()) {
+                <button type="button" class="oc-btn ghost sm" [disabled]="!sel().size || sgCorriendo()" (click)="verPreviaSg()"><i class="pi pi-eye"></i> Ver lo que se mandará</button>
+              } @else {
+                <button type="button" class="oc-btn solid media sm" [disabled]="!sel().size || sgCorriendo() || !writeEnabled()" (click)="reaplicar()">
+                  <i class="pi" [class.pi-replay]="!sgCorriendo()" [class.pi-spinner]="sgCorriendo()" [class.oc-spin]="sgCorriendo()"></i> Confirmar y reaplicar</button>
+              }
+            </div>
+          }
         </section>
       }
 
@@ -403,6 +464,18 @@ interface PuertoFila {
     .oc-legend i.media { color:var(--warn); } .oc-legend i.alta { color:var(--bad); } .oc-legend i.baja { color:var(--ok); }
     .badge { font-size:11px; font-weight:700; border-radius:8px; padding:3px 8px; background:#fee2e2; color:#b91c1c; }
     .badge.ok { background:#dcfce7; color:#15803d; }
+    .oc-tabs em.warn { background:#fef3c7; color:#b45309; }
+    .sg-sp { flex:1; }
+    .sg-alert { display:flex; gap:10px; align-items:flex-start; margin:12px 18px 0; padding:10px 12px; border-radius:10px;
+                background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; font-size:12.5px; }
+    .sg-nav td { color:var(--muted,#6b7280); }
+    .sg-cmd { white-space:normal !important; word-break:break-word; }
+    .sg-cmd .badge { margin-left:8px; }
+    .sg-prev { margin:12px 18px 0; }
+    .sg-prev b { font-size:12.5px; }
+    .sg-prev pre { margin:6px 0 0; max-height:220px; overflow:auto; background:var(--soft,#f6f7f9); border:1px solid var(--border,#e3e6ee);
+                   border-radius:10px; padding:10px 12px; font-size:12px; }
+    .sg-foot { display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:12px 18px; border-top:1px solid var(--border,#e3e6ee); margin-top:12px; }
     pre { background:#0f172a; color:#e2e8f0; padding:12px 14px; border-radius:10px; font-size:12px; line-height:1.55; overflow:auto;
           max-height:260px; margin:8px 0 0; white-space:pre; }
 
@@ -496,6 +569,7 @@ export class OltConfig {
     { id: 'tarjetas', label: 'Tarjetas', icono: 'pi-th-large' },
     { id: 'red', label: 'VLAN y perfiles', icono: 'pi-tags' },
     { id: 'sistema', label: 'Sistema', icono: 'pi-cog' },
+    { id: 'singuardar', label: 'Sin guardar', icono: 'pi-save' },
     { id: 'historial', label: 'Historial', icono: 'pi-history' },
   ];
   tab = signal<Tab>('puertos');
@@ -522,6 +596,15 @@ export class OltConfig {
   logs = signal<any[]>([]);
   logAbierto = signal<number | null>(null);
 
+  // cambios sin guardar (bitácora de la OLT)
+  sg = signal<{ ultimoGuardado: string | null; cambios: number; filas: any[] } | null>(null);
+  sel = signal<Set<number>>(new Set());
+  sgPrevia = signal<string[] | null>(null);
+  sgCorriendo = signal(false);
+  sgResultado = signal<any>(null);
+  hayPerdidos = computed(() => (this.sg()?.filas || []).some((f) => f.perdido));
+  todosSel = computed(() => { const n = this.sg()?.filas?.length || 0; return n > 0 && this.sel().size === n; });
+
   // acción abierta
   boton = signal<any>(null);
   puertoAccion = signal<PuertoFila | null>(null);
@@ -547,6 +630,7 @@ export class OltConfig {
     this.oltId.set(id);
     this.onus.set([]); this.puertosSnmp.set([]); this.tarjetasRaw.set([]); this.tarjetasEn.set(null);
     this.tarjetasMsg.set(null); this.botones.set([]); this.logs.set([]); this.familia.set(null);
+    this.sg.set(null); this.sel.set(new Set()); this.sgPrevia.set(null); this.sgResultado.set(null);
     this.slotFiltro.set(null);
     if (!id) return;
     this.recargar(false);
@@ -569,6 +653,7 @@ export class OltConfig {
     else puertos();
     this.leerTarjetas();
     this.loadLogs();
+    this.cargarSinGuardar();
     this.api.zteOlts().subscribe({ next: (o) => this.olts.set(o || []), error: () => {} });
   }
 
@@ -586,6 +671,55 @@ export class OltConfig {
         if (!(r?.tarjetas || []).length) this.tarjetasMsg.set('La OLT no respondió la temperatura por SNMP. Se muestran las tarjetas que tienen clientes.');
       },
       error: () => { this.leyendoTarjetas.set(false); this.tarjetasMsg.set('No se pudieron leer las tarjetas.'); },
+    });
+  }
+
+  cargarSinGuardar() {
+    const id = this.oltId();
+    if (!id) return;
+    this.sgPrevia.set(null);
+    this.api.oltcSinGuardar(id).subscribe({
+      next: (r) => {
+        this.sg.set(r || null);
+        this.sel.set(new Set((r?.filas || []).map((f: any) => f.id)));
+      },
+      error: () => this.sg.set(null),
+    });
+  }
+  toggleSel(id: number) {
+    const s = new Set(this.sel());
+    s.has(id) ? s.delete(id) : s.add(id);
+    this.sel.set(s);
+    this.sgPrevia.set(null);
+  }
+  selTodos(on: boolean) {
+    this.sel.set(on ? new Set((this.sg()?.filas || []).map((f) => f.id)) : new Set());
+    this.sgPrevia.set(null);
+  }
+  verPreviaSg() {
+    const id = this.oltId();
+    if (!id) return;
+    this.api.oltcReaplicarPreview(id, [...this.sel()]).subscribe({
+      next: (r) => this.sgPrevia.set(r?.commands || []),
+      error: () => this.notify.error('No se pudo preparar la vista previa.'),
+    });
+  }
+  reaplicar() {
+    const id = this.oltId();
+    if (!id || !this.sel().size) return;
+    this.sgCorriendo.set(true);
+    this.sgResultado.set(null);
+    this.api.oltcReaplicar(id, [...this.sel()]).subscribe({
+      next: (r) => { this.sgCorriendo.set(false); this.sgResultado.set(r); if (r?.ok) { this.cargarSinGuardar(); this.loadLogs(); } },
+      error: (e) => { this.sgCorriendo.set(false); this.sgResultado.set({ ok: false, error: e?.error?.mensaje || e?.message || 'Error' }); },
+    });
+  }
+  descartarSel() {
+    const id = this.oltId();
+    if (!id || !this.sel().size) return;
+    this.api.oltcDescartar(id, [...this.sel()]).subscribe({
+      next: () => { this.notify.ok('Marcados como resueltos.'); this.cargarSinGuardar(); },
+      error: () => this.notify.error('No se pudo marcar como resuelto.'),
     });
   }
 

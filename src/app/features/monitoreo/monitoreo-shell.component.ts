@@ -1,4 +1,5 @@
-import { Component, ViewEncapsulation } from '@angular/core';
+import { Component, ViewEncapsulation, inject } from '@angular/core';
+import { MapaChromeService } from '../../core/services/mapa-chrome.service';
 import { RouterOutlet } from '@angular/router';
 import { NocNotifyHost } from './shared/noc-notify-host';
 
@@ -13,7 +14,7 @@ import { NocNotifyHost } from './shared/noc-notify-host';
   standalone: true,
   imports: [RouterOutlet, NocNotifyHost],
   encapsulation: ViewEncapsulation.None,
-  template: `<div class="mon-scope"><router-outlet></router-outlet><app-noc-notify></app-noc-notify></div>`,
+  template: `<div class="mon-scope" [class.mon-full]="chrome.pantallaCompleta()"><router-outlet></router-outlet><app-noc-notify></app-noc-notify></div>`,
   styles: [`
     .mon-scope {
       /* Identidad KLAX / Inno Fiber — heredada de los tokens core-ui (_tokens.scss)
@@ -33,6 +34,7 @@ import { NocNotifyHost } from './shared/noc-notify-host';
       font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
       color:var(--text); font-size:14px;
     }
+    .mon-scope.mon-full { padding:0; }
     .mon-scope * { box-sizing:border-box; }
     .mon-scope a { color:inherit; text-decoration:none; }
 
@@ -198,4 +200,7 @@ import { NocNotifyHost } from './shared/noc-notify-host';
     body.noc-full .mon-scope { padding: 8px 12px !important; }
   `],
 })
-export class MonitoreoShellComponent {}
+export class MonitoreoShellComponent {
+  /** Pantalla completa (Soporte): sin el relleno del modulo, la pagina va de borde a borde. */
+  readonly chrome = inject(MapaChromeService);
+}

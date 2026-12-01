@@ -157,9 +157,12 @@ export class NocApi {
   acsStatus(contrato: string): Observable<any> { return this.http.get<ApiEnvelope<any>>(`${API}/acs/cpe/${encodeURIComponent(contrato)}`).pipe(map(unwrap)); }
   acsTareas(contrato: string): Observable<any[]> { return this.http.get<ApiEnvelope<any[]>>(`${API}/acs/cpe/${encodeURIComponent(contrato)}/tareas`).pipe(map(unwrap)); }
   acsReboot(contrato: string): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/acs/cpe/${encodeURIComponent(contrato)}/reboot`, {}).pipe(map(unwrap)); }
-  acsWifiNombre(contrato: string, ssid: string): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/acs/cpe/${encodeURIComponent(contrato)}/wifi/nombre`, { ssid }).pipe(map(unwrap)); }
-  acsWifiClave(contrato: string, password: string): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/acs/cpe/${encodeURIComponent(contrato)}/wifi/clave`, { password }).pipe(map(unwrap)); }
-  acsWifiCanal(contrato: string, channel: number): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/acs/cpe/${encodeURIComponent(contrato)}/wifi/canal`, { channel }).pipe(map(unwrap)); }
+  acsWifiNombre(contrato: string, ssid: string, band?: string): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/acs/cpe/${encodeURIComponent(contrato)}/wifi/nombre`, { ssid, band }).pipe(map(unwrap)); }
+  acsWifiClave(contrato: string, password: string, band?: string): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/acs/cpe/${encodeURIComponent(contrato)}/wifi/clave`, { password, band }).pipe(map(unwrap)); }
+  acsWifiCanal(contrato: string, channel: number, band?: string): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/acs/cpe/${encodeURIComponent(contrato)}/wifi/canal`, { channel, band }).pipe(map(unwrap)); }
+  acsWifiRadio(contrato: string, body: { band?: string | null; width?: string | null; power?: number | null }): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/acs/cpe/${encodeURIComponent(contrato)}/wifi/radio`, body).pipe(map(unwrap)); }
+  acsEnVivo(contrato: string): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/acs/cpe/${encodeURIComponent(contrato)}/en-vivo`, {}).pipe(map(unwrap)); }
+  acsWifiBandas(contrato: string): Observable<any[]> { return this.http.get<ApiEnvelope<any[]>>(`${API}/acs/cpe/${encodeURIComponent(contrato)}/wifi-bandas`).pipe(map(unwrap)); }
   acsWifiOptimizar(contrato: string): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/acs/cpe/${encodeURIComponent(contrato)}/wifi/optimizar`, {}).pipe(map(unwrap)); }
   acsLeerHosts(contrato: string): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/acs/cpe/${encodeURIComponent(contrato)}/hosts/leer`, {}).pipe(map(unwrap)); }
   acsHosts(contrato: string): Observable<any> { return this.http.get<ApiEnvelope<any>>(`${API}/acs/cpe/${encodeURIComponent(contrato)}/hosts`).pipe(map(unwrap)); }
@@ -266,6 +269,10 @@ export class NocApi {
   oltcTarjetas(oltId: number): Observable<any> { return this.http.get<ApiEnvelope<any>>(`${API}/olt-config/olt/${oltId}/tarjetas`).pipe(map(unwrap)); }
   oltcBotonPreview(accion: string, onuId: number | null, oltId: number | null, params: any): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/olt-config/boton/preview`, { accion, onuId, oltId, params }).pipe(map(unwrap)); }
   oltcBotonEjecutar(accion: string, onuId: number | null, oltId: number | null, params: any): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/olt-config/boton/ejecutar`, { accion, onuId, oltId, params }).pipe(map(unwrap)); }
+  oltcSinGuardar(oltId: number): Observable<any> { return this.http.get<ApiEnvelope<any>>(`${API}/olt-config/olt/${oltId}/sin-guardar`).pipe(map(unwrap)); }
+  oltcReaplicarPreview(oltId: number, ids: number[]): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/olt-config/olt/${oltId}/reaplicar/preview`, { ids }).pipe(map(unwrap)); }
+  oltcReaplicar(oltId: number, ids: number[]): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/olt-config/olt/${oltId}/reaplicar`, { ids }).pipe(map(unwrap)); }
+  oltcDescartar(oltId: number, ids: number[]): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/olt-config/olt/${oltId}/sin-guardar/descartar`, { ids }).pipe(map(unwrap)); }
   oltcLogs(oltId?: number): Observable<any[]> { return this.http.get<ApiEnvelope<any[]>>(`${API}/olt-config/logs${oltId ? '?oltId=' + oltId : ''}`).pipe(map(unwrap)); }
 
   // ---- Soporte ----

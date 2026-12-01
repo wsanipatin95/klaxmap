@@ -59,8 +59,8 @@ import { AlertasPorEquipo } from './alertas-por-equipo';
               <tr>
                 <td><b>Breaker sin respuesta</b></td>
                 <td></td><td></td>
-                <td>Marcar caído tras <input class="inp" type="number" min="30" [(ngModel)]="map['device_down_after_seconds'].settingValue"> <span class="u">seg · aplica a todos los equipos</span></td>
-                <td><button class="btn sm" (click)="saveEnergia(['device_down_after_seconds'])">Guardar</button></td>
+                <td>Marcar caído tras <input class="inp" type="number" min="30" [(ngModel)]="map['energia_down_after_seconds'].settingValue"> <span class="u">seg</span></td>
+                <td><button class="btn sm" (click)="saveEnergia(['energia_down_after_seconds'])">Guardar</button></td>
               </tr>
               <tr>
                 <td><b>Relé abierto</b> <span class="u">el breaker cortó la energía</span></td>
@@ -169,7 +169,7 @@ export class SaludGponConfig {
   }
 
   /** Ajustes de los breakers WiFi (V127 del NOC + el umbral de caída general). */
-  energiaKeys = ['energia_lectura_cada', 'device_down_after_seconds', 'energia_alerta_rele', 'energia_sev_rele',
+  energiaKeys = ['energia_lectura_cada', 'energia_down_after_seconds', 'energia_alerta_rele', 'energia_sev_rele',
                  'energia_alerta_voltaje', 'energia_sev_voltaje', 'energia_volt_min', 'energia_volt_max',
                  'energia_histeresis_v', 'energia_alerta_falla', 'energia_sev_falla'];
 
@@ -186,7 +186,7 @@ export class SaludGponConfig {
     if (keys.includes('energia_lectura_cada') && !(n('energia_lectura_cada') >= 10 && n('energia_lectura_cada') <= 3600)) {
       this.notify.error('La lectura debe ser entre 10 y 3600 segundos.'); return;
     }
-    if (keys.includes('device_down_after_seconds') && !(n('device_down_after_seconds') >= 30)) {
+    if (keys.includes('energia_down_after_seconds') && !(n('energia_down_after_seconds') >= 30)) {
       this.notify.error('El tiempo para marcar caído debe ser de al menos 30 segundos.'); return;
     }
     if (keys.includes('energia_volt_min')) {

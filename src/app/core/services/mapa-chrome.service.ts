@@ -8,11 +8,17 @@ export class MapaChromeService {
   readonly hidden = signal(false);
   /** Menu lateral del mapa (hamburguesa al lado del buscador). */
   readonly menuOpen = signal(false);
+  /**
+   * Pantallas a PANTALLA COMPLETA (Soporte): sin barra superior ni menu fijo. El menu, el
+   * usuario y el Salir van en la hamburguesa de la propia pantalla (mismo cajon que el mapa).
+   */
+  readonly pantallaCompleta = signal(false);
 
   syncRoute(url: string) {
     const isMapa = this.isMapaRoute(url);
     this.isMapaRouteActive.set(isMapa);
     this.hidden.set(isMapa);
+    this.pantallaCompleta.set(this.isPantallaCompletaRoute(url));
     this.menuOpen.set(false);
   }
 
@@ -41,6 +47,11 @@ export class MapaChromeService {
     }
 
     this.hidden.set(true);
+  }
+
+  private isPantallaCompletaRoute(url: string): boolean {
+    const cleanUrl = (url || '').split('?')[0].split('#')[0];
+    return cleanUrl === '/app/monitoreo/soporte' || cleanUrl.startsWith('/app/monitoreo/soporte/');
   }
 
   private isMapaRoute(url: string): boolean {
