@@ -94,9 +94,8 @@ export class SidebarComponent {
           { label: 'Seguridad IP', icon: 'pi pi-shield', route: '/app/monitoreo/seguridad' },
           { label: 'Soporte', icon: 'pi pi-wrench', route: '/app/monitoreo/soporte' },
           { label: 'Configurar OLT', icon: 'pi pi-th-large', route: '/app/monitoreo/configurar-olt' },
-          { label: 'Configurar ACS', icon: 'pi pi-wifi', route: '/app/monitoreo/configurar-acs' },
+          { label: 'ACS', icon: 'pi pi-wifi', route: '/app/monitoreo/configurar-acs' },
           { label: 'Configuración', icon: 'pi pi-sliders-h', route: '/app/monitoreo/configuracion' },
-          { label: 'Lab SNMP', icon: 'pi pi-search', route: '/app/monitoreo/lab-snmp' },
           { label: 'Respaldos de equipos', icon: 'pi pi-save', route: '/app/monitoreo/backup' },
         ],
       });

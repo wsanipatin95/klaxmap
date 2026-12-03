@@ -89,94 +89,119 @@ import { NocNotify } from '../services/noc-notify';
       }
 
       @if (tab() === 'config') {
-        <div class="row2">
-          <div class="card">
-            <div class="ch">Configuración</div>
-            <div class="cb">
-              <label class="lbl">URL del ACS</label>
-              <div class="inline">
-                <input class="inp" [(ngModel)]="cfg.acs_public_url" placeholder="http://tu-noc:8085">
-                <button class="btn" (click)="save()">Guardar</button>
-              </div>
-              <div class="url"><span class="mono">{{ cfg.acs_url }}</span>
-                <button class="btn ghost xs" (click)="copiar(cfg.acs_url)">Copiar</button></div>
-              <div class="grid2" style="margin-top:12px">
-                <div><label class="lbl">Usuario ACS (va en el router)</label>
-                  <input class="inp" [(ngModel)]="cfg.auth_username" placeholder="ej. inno-acs (vacío = abierto)"></div>
-                <div><label class="lbl">Clave ACS (va en el router)</label>
-                  <!-- El NOC ya no devuelve la clave: llega ******** si hay una guardada. Si se deja asi, se conserva. -->
-                  <input class="inp" type="password" autocomplete="new-password" [(ngModel)]="cfg.auth_password"
-                         [placeholder]="cfg.auth_password_configurada ? 'guardada (escribe una nueva para cambiarla)' : 'clave para los routers'"></div>
-              </div>
-              <div class="grid2">
-                <div><label class="lbl">Intervalo Inform (s)</label>
-                  <input class="inp" type="number" [(ngModel)]="cfg.inform_interval_seconds"></div>
-                <div><label class="lbl">Expiración tareas (s)</label>
-                  <input class="inp" type="number" [(ngModel)]="cfg.task_ttl_seconds"></div>
-              </div>
-              <div class="grid2">
-                <div title="Cada cuantas horas el ACS refresca solo la ficha del router (WiFi, radios, conectados) cuando el equipo saluda. Así el técnico la encuentra llena al llegar. 0 = solo cuando alguien apriete refrescar.">
-                  <label class="lbl">Refrescar ficha cada (h)</label>
-                  <input class="inp" type="number" min="0" max="168" [(ngModel)]="cfg.snapshot_horas"></div>
-                <div></div>
-              </div>
-              <label class="chk"><input type="checkbox" [(ngModel)]="cfg.write_enabled"> Escritura habilitada (reboot / WiFi)</label>
-              <label class="chk"><input type="checkbox" [(ngModel)]="cfg.wifi_optimize_enabled"> Optimización WiFi automática (nocturna, 03:15)</label>
+        <div class="cf">
+          <nav class="cf-nav">
+            @for (s of cfgSecciones; track s.id) {
+              <button [class.on]="cfgSec() === s.id" (click)="cfgSec.set(s.id)">
+                <i class="pi" [class]="'pi ' + s.icon"></i><span>{{ s.txt }}</span>
+              </button>
+            }
+          </nav>
 
-              <div class="msec" style="margin-top:14px">Permisos (privilegios del ERP, separados por coma; vacío = cualquier usuario)</div>
-              <div class="grid2">
-                <div title="Configurar el ACS, asignar o eliminar routers, empujar la URL de gestión."><label class="lbl">Administrar el ACS</label>
-                  <input class="inp" [(ngModel)]="cfg.privilegio_admin" placeholder="ej. NOC_ACS_ADMIN"></div>
-                <div title="Reiniciar y cambiar nombre, clave o canal WiFi. Incluye a los técnicos desde la app."><label class="lbl">Escribir en routers</label>
-                  <input class="inp" [(ngModel)]="cfg.privilegio_escritura" placeholder="ej. NOC_ACS_ESCRIBIR, SOP_ONU"></div>
-              </div>
+          <div class="cf-main">
+            @switch (cfgSec()) {
+              @case ('conexion') {
+                <section class="cf-card">
+                  <header><h3>Conexión</h3></header>
+                  <div class="cf-row">
+                    <div class="cf-l">URL del ACS <span class="hlp" tabindex="0" data-tip="Dirección por la que los routers llegan al NOC.">?</span></div>
+                    <div class="cf-c"><input class="inp" [(ngModel)]="cfg.acs_public_url" placeholder="http://servidor:7547"></div>
+                  </div>
+                  <div class="cf-row">
+                    <div class="cf-l">Para el router <span class="hlp" tabindex="0" data-tip="Copia esta dirección en el campo ACS URL del router.">?</span></div>
+                    <div class="cf-c"><div class="cf-copy"><span class="mono">{{ cfg.acs_url || '—' }}</span><button class="btn ghost xs" (click)="copiar(cfg.acs_url)"><i class="pi pi-copy"></i> Copiar</button></div></div>
+                  </div>
+                  <div class="cf-row">
+                    <div class="cf-l">Usuario <span class="hlp" tabindex="0" data-tip="Usuario ACS que va en el router.">?</span></div>
+                    <div class="cf-c"><input class="inp" [(ngModel)]="cfg.auth_username" placeholder="ej. inno-acs"></div>
+                  </div>
+                  <div class="cf-row">
+                    <div class="cf-l">Clave <span class="hlp" tabindex="0" data-tip="Clave ACS que va en el router. Escribe una nueva solo si quieres cambiarla.">?</span></div>
+                    <div class="cf-c"><input class="inp" type="password" autocomplete="new-password" [(ngModel)]="cfg.auth_password"
+                         [placeholder]="cfg.auth_password_configurada ? '••••••••' : 'Clave para los routers'"></div>
+                  </div>
+                </section>
+              }
+              @case ('routers') {
+                <section class="cf-card">
+                  <header><h3>Routers</h3></header>
+                  <div class="cf-row">
+                    <div class="cf-l">Reporte cada <span class="hlp" tabindex="0" data-tip="Cada cuánto el router avisa que está en línea. Las órdenes le llegan en ese momento. 300 = máximo 5 min de espera.">?</span></div>
+                    <div class="cf-c"><div class="cf-unit"><input class="inp" type="number" min="60" [(ngModel)]="cfg.inform_interval_seconds"><span>seg</span></div></div>
+                  </div>
+                  <div class="cf-tg">
+                    <div class="cf-l">Ponerlo en cada router <span class="hlp" tabindex="0" data-tip="El NOC configura este tiempo en cada router, una sola vez.">?</span></div>
+                    <label class="sw"><input type="checkbox" [(ngModel)]="cfg.inform_empujar"><i></i></label>
+                  </div>
+                  <div class="cf-tg">
+                    <div class="cf-l">Permitir cambios <span class="hlp" tabindex="0" data-tip="Reiniciar y cambiar nombre, clave, canal o potencia WiFi. Apagado = solo lectura.">?</span></div>
+                    <label class="sw"><input type="checkbox" [(ngModel)]="cfg.write_enabled"><i></i></label>
+                  </div>
+                  <div class="cf-tg">
+                    <div class="cf-l">Optimizar WiFi de noche <span class="hlp" tabindex="0" data-tip="A las 03:15 pone canal automático y potencia máxima.">?</span></div>
+                    <label class="sw"><input type="checkbox" [(ngModel)]="cfg.wifi_optimize_enabled"><i></i></label>
+                  </div>
+                </section>
+              }
+              @case ('llamada') {
+                <section class="cf-card">
+                  <header><h3>Llamada al instante</h3></header>
+                  <div class="cf-tg">
+                    <div class="cf-l">Clave de llamada en cada router <span class="hlp" tabindex="0" data-tip="El NOC pone su propia clave en cada router para poder llamarlo sin esperar.">?</span></div>
+                    <label class="sw"><input type="checkbox" [(ngModel)]="cfg.connreq_gestionar"><i></i></label>
+                  </div>
+                  <div class="cf-row">
+                    <div class="cf-l">Redes alcanzables <span class="hlp" tabindex="0" data-tip="Redes de los routers a las que el servidor llega por ruta o VPN. Separadas por coma.">?</span></div>
+                    <div class="cf-c"><input class="inp" [(ngModel)]="cfg.connreq_redes_vpn" placeholder="ej. 10.16.0.0/16, 100.64.0.0/10"></div>
+                  </div>
+                </section>
+              }
+              @case ('permisos') {
+                <section class="cf-card">
+                  <header><h3>Permisos</h3></header>
+                  <div class="cf-row">
+                    <div class="cf-l">Administrar <span class="hlp" tabindex="0" data-tip="Privilegio del ERP para cambiar esta configuración. Vacío = cualquiera.">?</span></div>
+                    <div class="cf-c"><input class="inp" [(ngModel)]="cfg.privilegio_admin" placeholder="ej. NOC_ACS_ADMIN"></div>
+                  </div>
+                  <div class="cf-row">
+                    <div class="cf-l">Cambiar routers <span class="hlp" tabindex="0" data-tip="Privilegio del ERP para reiniciar y cambiar el WiFi. Vacío = cualquiera.">?</span></div>
+                    <div class="cf-c"><input class="inp" [(ngModel)]="cfg.privilegio_escritura" placeholder="ej. NOC_ACS_ESCRIBIR"></div>
+                  </div>
+                </section>
+              }
+              @case ('empujar') {
+                <section class="cf-card">
+                  <header><h3>Empujar a un router</h3></header>
+                  <div class="cf-row">
+                    <div class="cf-l">Contrato <span class="hlp" tabindex="0" data-tip="Manda la URL y el usuario del ACS al router de este cliente.">?</span></div>
+                    <div class="cf-c">
+                      <div class="inline"><input class="inp" [(ngModel)]="contrato" placeholder="Ej. 203619" (keyup.enter)="push()"><button class="btn pri" (click)="push()"><i class="pi pi-send"></i> Empujar</button></div>
+                      @if (pushMsg()) { <div class="cf-note">{{ pushMsg() }}</div> }
+                    </div>
+                  </div>
+                </section>
+              }
+              @case ('depurar') {
+                <section class="cf-card">
+                  <header><h3>Depuración</h3></header>
+                  <div class="cf-row">
+                    <div class="cf-l">Depurar router <span class="hlp" tabindex="0" data-tip="IP del router a revisar. Su diálogo completo sale en el log del NOC. Vacíalo al terminar.">?</span></div>
+                    <div class="cf-c">
+                      <input class="inp" [(ngModel)]="cfg.debug_ip" placeholder="Vacío = apagado">
+                      @if (cfg.debug_ip) { <div class="cf-note warn"><i class="pi pi-circle-fill"></i> Activo</div> }
+                    </div>
+                  </div>
+                </section>
+              }
+            }
 
-              <div class="msec" style="margin-top:14px">Sesión y Connection Request</div>
-              <label class="chk" title="Routers que no devuelven la cookie: se emparejan por su IP pública si es la única en ese momento. Solo permite LECTURAS; las escrituras nunca van por este camino.">
-                <input type="checkbox" [(ngModel)]="cfg.correlacion_ip_debil"> Emparejar por IP a los routers sin cookie (solo lecturas)</label>
-              <label class="chk" title="El NOC le pone a cada router su propio usuario y clave de Connection Request, para poder llamarlo al instante.">
-                <input type="checkbox" [(ngModel)]="cfg.connreq_gestionar"> Poner la clave de llamada del NOC en cada router</label>
-              <label class="chk" title="El NOC le pone a cada router el 'Intervalo Inform' de arriba (una vez por router), para que no se quede con el de fábrica (algunos traen 1 hora o más).">
-                <input type="checkbox" [(ngModel)]="cfg.inform_empujar"> Poner el intervalo de reporte en cada router</label>
-              <div title="Redes de los routers (CIDR) a las que el NOC llega por la VPN con el núcleo. Esos routers se llaman al instante aunque estén detrás del CGNAT. Vacío = no hay VPN.">
-                <label class="lbl">Redes alcanzables por VPN (llamada al instante)</label>
-                <input class="inp" [(ngModel)]="cfg.connreq_redes_vpn" placeholder="ej. 10.16.0.0/16, 100.64.0.0/10"></div>
-              <div class="grid2">
-                <div title="Vacío = cualquier puerto menos los de servicios (22, 5432, 8085...)."><label class="lbl">Puertos permitidos del Connection Request</label>
-                  <input class="inp" [(ngModel)]="cfg.connreq_puertos" placeholder="ej. 7547, 30005, 58000"></div>
-                <div title="Redes (CIDR) a las que el ACS nunca le pega, por ejemplo la del propio servidor."><label class="lbl">Redes bloqueadas</label>
-                  <input class="inp" [(ngModel)]="cfg.connreq_redes_bloqueadas" placeholder="ej. 172.10.10.0/24"></div>
+            @if (cfgSec() !== 'empujar') {
+              <div class="cf-save" [class.dirty]="cfgSucio()">
+                <span>@if (cfgSucio()) { <i class="pi pi-circle-fill"></i> Cambios sin guardar } @else { <i class="pi pi-check-circle"></i> Guardado }</span>
+                @if (cfgSucio()) { <button class="btn ghost" (click)="load()">Descartar</button> }
+                <button class="btn pri" [disabled]="!cfgSucio()" (click)="save()">Guardar</button>
               </div>
-              <div class="grid2">
-                <div title="IPs de proxies desde las que se cree el X-Forwarded-For (loopback ya cuenta)."><label class="lbl">Proxies confiables</label>
-                  <input class="inp" [(ngModel)]="cfg.proxies_confiables" placeholder="ej. 10.0.0.5"></div>
-                <div title="Cuánto puede esperar en cola una clave WiFi nueva antes de vencerse (va cifrada)."><label class="lbl">Clave WiFi en cola, máximo (s)</label>
-                  <input class="inp" type="number" min="60" [(ngModel)]="cfg.secret_ttl_seconds"></div>
-              </div>
-
-              <div class="msec" style="margin-top:14px">Depuración</div>
-              <div title="IPs o ids de router cuyo diálogo CWMP completo (cabeceras + SOAP, sin claves) se escribe en el log del NOC. Es temporal: vaciar al terminar.">
-                <label class="lbl">Depurar diálogo CWMP de (IP o id, separados por coma)</label>
-                <input class="inp" [(ngModel)]="cfg.debug_ip" placeholder="vacío = apagado · ej. 186.209.212.55">
-                @if (cfg.debug_ip) { <div class="mut" style="margin-top:4px">Activo. En el servidor: <span class="mono">journalctl -u klaxnoc -f | grep -A30 "CWMP DEBUG"</span>. Vaciar al terminar.</div> }
-              </div>
-              <div class="actions">
-                <button class="btn pri" (click)="save()">Guardar configuración</button>
-                @if (msg()) { <span class="ok-msg">{{ msg() }}</span> }
-              </div>
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="ch">Empujar config a un router</div>
-            <div class="cb">
-              <label class="lbl">Contrato del cliente</label>
-              <div class="inline">
-                <input class="inp" [(ngModel)]="contrato" placeholder="Ej. 203619">
-                <button class="btn" (click)="push()">Empujar</button>
-              </div>
-              @if (pushMsg()) { <div class="ok-msg" style="margin-top:8px">{{ pushMsg() }}</div> }
-            </div>
+            }
           </div>
         </div>
       }
@@ -748,6 +773,57 @@ import { NocNotify } from '../services/noc-notify';
     .tkt { color:var(--mut); font-size:11.5px; margin-left:auto; }
     .tke { width:100%; color:#b42318; font-size:11.5px; }
     .tkempty { font-size:12.5px; color:var(--mut); }
+    .cf { display:grid; grid-template-columns:220px 1fr; gap:18px; align-items:start; }
+    .cf-nav { position:sticky; top:12px; display:flex; flex-direction:column; gap:2px; background:#fff; border:1px solid var(--line); border-radius:14px; padding:6px; }
+    .cf-nav button { display:flex; align-items:center; gap:10px; height:38px; padding:0 12px; border:none; background:none; border-radius:9px; font:600 13px inherit; font-family:inherit; color:#4b4458; cursor:pointer; text-align:left; }
+    .cf-nav button i { width:16px; font-size:13px; color:var(--mut); }
+    .cf-nav button:hover { background:#f6f3f9; }
+    .cf-nav button.on { background:#f6e9f3; color:var(--pri); }
+    .cf-nav button.on i { color:var(--pri); }
+    .cf-main { min-width:0; max-width:760px; }
+    .cf-card { background:#fff; border:1px solid var(--line); border-radius:16px; box-shadow:0 1px 2px rgba(26,21,38,.04),0 6px 24px rgba(26,21,38,.05); }
+    .cf-card header { padding:16px 22px; border-bottom:1px solid var(--line); }
+    .cf-card h3 { margin:0; font-size:15px; font-weight:800; }
+    .cf-card header p { margin:4px 0 0; font-size:12.5px; color:var(--mut); }
+    .cf-row { display:grid; grid-template-columns:200px 1fr; gap:16px; align-items:center; padding:14px 22px; border-bottom:1px solid #f4f1f7; }
+    .cf-row:last-child, .cf-tg:last-child { border-bottom:none; }
+    .cf-l { font-size:13px; font-weight:600; color:var(--ink); display:flex; align-items:center; gap:6px; }
+    .cf-c { min-width:0; }
+    .cf-c .inp { width:100%; }
+    .cf-unit { display:flex; align-items:center; gap:8px; max-width:200px; }
+    .cf-unit span { font-size:12.5px; color:var(--mut); }
+    .cf-copy { display:flex; align-items:center; gap:10px; background:#faf9fc; border:1px dashed #ddd6e6; border-radius:9px; padding:6px 6px 6px 12px; }
+    .cf-copy .mono { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12.5px; }
+    .cf-note { margin-top:8px; font-size:12px; color:#6b6577; display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+    .cf-tg { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:14px 22px; border-bottom:1px solid #f4f1f7; }
+    .cf-note.warn { color:#b45309; font-weight:600; }
+    .cf-note.warn i { font-size:7px; }
+    .cf-tg b { font-size:13px; font-weight:600; }
+    .cf-tg small { display:block; font-size:12px; color:var(--mut); margin-top:2px; }
+    .sw { position:relative; width:40px; height:22px; flex:none; cursor:pointer; }
+    .sw input { opacity:0; width:0; height:0; position:absolute; }
+    .sw i { position:absolute; inset:0; background:#d9d3e1; border-radius:999px; transition:background .15s; }
+    .sw i::after { content:''; position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.2); transition:transform .15s; }
+    .sw input:checked + i { background:var(--pri); }
+    .sw input:checked + i::after { transform:translateX(18px); }
+    .sw input:focus-visible + i { box-shadow:0 0 0 3px rgba(124,0,97,.2); }
+    .hlp { position:relative; display:inline-grid; place-items:center; width:16px; height:16px; border-radius:50%; background:#efebf4; color:#6b6577; font-size:10.5px; font-weight:800; cursor:help; outline:none; flex:none; }
+    .hlp:hover, .hlp:focus { background:var(--pri); color:#fff; }
+    .hlp::after { content:attr(data-tip); position:absolute; left:50%; bottom:calc(100% + 8px); transform:translateX(-50%); width:max-content; max-width:260px; background:#1a1526; color:#fff; font-size:12px; font-weight:500; line-height:1.45; padding:8px 10px; border-radius:8px; box-shadow:0 8px 24px rgba(26,21,38,.25); opacity:0; pointer-events:none; transition:opacity .12s; z-index:20; white-space:normal; text-align:left; }
+    .hlp:hover::after, .hlp:focus::after { opacity:1; }
+    .cf-save { position:sticky; bottom:12px; display:flex; align-items:center; gap:10px; margin-top:14px; padding:10px 12px 10px 16px; background:#fff; border:1px solid var(--line); border-radius:12px; box-shadow:0 8px 28px rgba(26,21,38,.10); }
+    .cf-save > span { margin-right:auto; font-size:12.5px; font-weight:600; color:#16794a; display:flex; align-items:center; gap:6px; }
+    .cf-save.dirty > span { color:#b45309; }
+    .cf-save.dirty > span i { font-size:8px; }
+    .cf-save .btn[disabled] { opacity:.5; cursor:default; }
+    @media(max-width:860px){
+      .cf { grid-template-columns:1fr; }
+      .cf-nav { position:static; flex-direction:row; overflow-x:auto; }
+      .cf-nav button { flex:none; }
+      .cf-row { grid-template-columns:1fr; gap:6px; padding:12px 16px; }
+      .cf-tg, .cf-card header { padding-left:16px; padding-right:16px; }
+      .hlp::after { left:0; transform:none; }
+    }
     .cfgtxt2 { background:#faf9fc; border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-family:'Consolas','SFMono-Regular',monospace; font-size:11px; white-space:pre-wrap; word-break:break-all; margin:0 0 10px; }
   `],
 })
@@ -895,12 +971,29 @@ export class AcsConfig implements OnInit, OnDestroy {
 
   @HostListener('document:keydown.escape') onEsc() { if (this.sel() !== null) this.closeModal(); }
 
-  load() { this.api.acsConfig().subscribe((c) => (this.cfg = c)); }
+  readonly cfgSecciones = [
+    { id: 'conexion', txt: 'Conexión', icon: 'pi-link' },
+    { id: 'routers', txt: 'Routers', icon: 'pi-sliders-h' },
+    { id: 'llamada', txt: 'Llamada al instante', icon: 'pi-bolt' },
+    { id: 'permisos', txt: 'Permisos', icon: 'pi-lock' },
+    { id: 'empujar', txt: 'Empujar a un router', icon: 'pi-send' },
+    { id: 'depurar', txt: 'Depuración', icon: 'pi-search' },
+  ];
+  cfgSec = signal('conexion');
+  private cfgOrig = '';
+  cfgSucio(): boolean { return JSON.stringify(this.cfg) !== this.cfgOrig; }
+  private ponerCfg(c: any) {
+    this.cfg = c || {};
+    this.cfgOrig = JSON.stringify(this.cfg);
+    if (this.cfg.correlacion_ip_debil) this.cfg.correlacion_ip_debil = false;
+  }
+
+  load() { this.api.acsConfig().subscribe((c) => this.ponerCfg(c)); }
   loadDevices() { this.api.acsDevices().subscribe((d) => this.devices.set(d || [])); }
 
   save() {
     this.api.acsSaveConfig(this.cfg).subscribe({
-      next: (c) => { this.cfg = c; this.msg.set('Guardado'); setTimeout(() => this.msg.set(''), 2500); this.notify.ok('Configuración del ACS guardada.'); },
+      next: (c) => { this.ponerCfg(c); this.msg.set('Guardado'); setTimeout(() => this.msg.set(''), 2500); this.notify.ok('Configuración del ACS guardada.'); },
       error: (e: any) => this.notify.error(e?.message || 'No se pudo guardar la configuración del ACS.'),
     });
   }

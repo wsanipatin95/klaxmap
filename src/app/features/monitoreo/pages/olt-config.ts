@@ -227,14 +227,20 @@ interface PuertoFila {
               <table>
                 <thead><tr>
                   <th style="width:36px"><input type="checkbox" [checked]="todosSel()" (change)="selTodos($any($event.target).checked)"></th>
-                  <th style="width:110px">Hora</th><th style="width:150px">Usuario</th><th>Comando</th>
+                  <th style="width:110px">Hora</th><th style="width:210px">Quién</th><th>Comando</th>
                 </tr></thead>
                 <tbody>
                   @for (f of sg()!.filas; track f.id) {
                     <tr class="nohover" [class.sg-nav]="!f.es_cambio">
                       <td><input type="checkbox" [checked]="sel().has(f.id)" (change)="toggleSel(f.id)"></td>
                       <td class="mono">{{ fmt(f.ejecutado_en) }}</td>
-                      <td class="mut">{{ f.usuario || '—' }}</td>
+                      <td>
+                        @if (f.quien) {
+                          <b>{{ f.quien }}</b>@if (f.accion) { <span class="mut" style="font-size:11px"> · {{ f.accion }}</span> }
+                        } @else {
+                          <span class="mut" title="No aparece en el historial de nuestros sistemas: se hizo con esta cuenta de la OLT por fuera (CLI directo u otro sistema).">{{ f.usuario || '—' }} <span style="font-size:11px">(cuenta OLT)</span></span>
+                        }
+                      </td>
                       <td class="mono sg-cmd">{{ f.comando }} @if (f.perdido) { <span class="badge">Perdido</span> }</td>
                     </tr>
                   }

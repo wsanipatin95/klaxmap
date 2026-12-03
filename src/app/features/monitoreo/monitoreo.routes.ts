@@ -30,7 +30,8 @@ export const MONITOREO_ROUTES: Routes = [
       { path: 'trafico-apps', loadComponent: () => import('./pages/trafico-apps').then((m) => m.TraficoApps) },
       { path: 'configurar-olt', loadComponent: () => import('./pages/olt-config').then((m) => m.OltConfig) },
       { path: 'configurar-acs', loadComponent: () => import('./pages/acs-config').then((m) => m.AcsConfig) },
-      { path: 'lab-snmp', loadComponent: () => import('./pages/lab-snmp').then((m) => m.LabSnmp) },
+      // Lab SNMP vive ahora como pestaña dentro de Configuración; el enlace viejo lleva ahí.
+      { path: 'lab-snmp', redirectTo: 'configuracion', pathMatch: 'full' },
       { path: 'backup', loadComponent: () => import('./pages/backup').then((m) => m.Backup) },
       { path: 'configuracion', loadComponent: () => import('./pages/configuracion').then((m) => m.Configuracion) },
       { path: 'tiempos', pathMatch: 'full', redirectTo: 'configuracion' },
