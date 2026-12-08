@@ -39,6 +39,16 @@ interface AuditoriaCellDetail {
   value: string;
 }
 
+/** Fila que no sale de la auditoria del registro (ej: lo que hizo un tecnico en campo). */
+export interface AuditoriaExtraRow {
+  fecha: string | null;
+  usuario: string | null;
+  accion: string;
+  detalle?: string | null;
+  antes?: string | null;
+  despues?: string | null;
+}
+
 type AuditoriaSortKey = 'fecha' | 'edicion' | 'usuario' | 'antes' | 'despues';
 type AuditoriaSortDirection = 'asc' | 'desc';
 
@@ -58,6 +68,11 @@ export class AuditoriaRegistroComponent implements OnChanges {
   @Input() subtitulo = 'Trazabilidad del registro';
   @Input() compact = false;
   @Input() refreshKey: string | number | null = null;
+  /** Filas que se mezclan con la auditoria, marcadas como "Técnico". */
+  @Input() set extras(v: AuditoriaExtraRow[] | null | undefined) {
+    this.extrasSig.set(v ?? []);
+  }
+  private readonly extrasSig = signal<AuditoriaExtraRow[]>([]);
 
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
@@ -69,9 +84,29 @@ export class AuditoriaRegistroComponent implements OnChanges {
 
   readonly rows = computed<AuditoriaLedgerRow[]>(() => {
     const audit = this.data();
-    if (!audit) return [];
-
     const result: AuditoriaLedgerRow[] = [];
+
+    this.extrasSig().forEach((x, i) => {
+      result.push({
+        rowId: `extra::${i}::${x.fecha ?? ''}`,
+        fechaHora: x.fecha,
+        usuarioLogin: x.usuario,
+        usuarioId: null,
+        operacion: 'CAMPO',
+        operacionLabel: 'Técnico',
+        campo: x.accion,
+        campoLabel: x.accion,
+        valorAnterior: x.antes ?? null,
+        valorNuevo: x.despues ?? null,
+        resumenHumano: x.detalle ?? '',
+        modulo: '',
+        entidad: '',
+        tablaLabel: '',
+        idRegistro: '',
+      });
+    });
+
+    if (!audit) return result;
 
     for (const grupo of audit.historial ?? []) {
       for (const cambio of grupo.cambios ?? []) {
@@ -214,6 +249,7 @@ export class AuditoriaRegistroComponent implements OnChanges {
     if (op === 'INSERT') return 'is-insert';
     if (op === 'UPDATE') return 'is-update';
     if (op === 'DELETE') return 'is-delete';
+    if (op === 'CAMPO') return 'is-campo';
     return 'is-default';
   }
 

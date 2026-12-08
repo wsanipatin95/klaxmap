@@ -159,6 +159,7 @@
 
 .sop-tab .pto { width: 42px; font-weight: 700; color: #475569; }
 .sop-tab .doc { white-space: nowrap; color: #64748b; }
+.sop-tab .con { white-space: nowrap; font-weight: 600; color: #334155; font-variant-numeric: tabular-nums; }
 .sop-tab .cli { max-width: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .est {
@@ -172,6 +173,31 @@
 }
 
 .est.ok { background: #dcfce7; color: #15803d; }
+.est.saldo { background: #fef3c7; color: #92400e; }
+
+.sop-split { align-items: center; }
+.sop-seg { display: inline-flex; border: 1px solid #e6eaf0; border-radius: 999px; overflow: hidden; }
+.sop-seg button {
+  appearance: none; border: 0; background: #fff; color: #475569;
+  font-size: 12px; font-weight: 700; padding: 2px 10px; cursor: pointer;
+}
+.sop-seg button + button { border-left: 1px solid #e6eaf0; }
+.sop-seg button.on { background: #7c0061; color: #fff; }
+.sop-seg button:disabled { cursor: default; }
+.sop-seg.bloq button:not(.on) { color: #b6bdc9; }
+.sop-unlock {
+  appearance: none; border: 1px solid #e6eaf0; background: #fff; color: #7c0061;
+  border-radius: 999px; font-size: 11.5px; font-weight: 600; padding: 2px 9px; cursor: pointer;
+}
+.sop-unlock:hover { background: #fdf2fa; }
+.sop-saving { font-size: 11.5px; color: #8a93a3; }
+.sop-chip.saldo b { color: #b45309; }
+.sop-hist-btn {
+  appearance: none; border: 0; background: none; padding: 12px 2px 6px;
+  color: #64748b; font-size: 12.5px; font-weight: 600; cursor: pointer;
+}
+.sop-hist-btn:hover { color: #7c0061; }
+.sop-hist td { color: #64748b; }
 
 .panel-save-blocker {
   position: absolute;

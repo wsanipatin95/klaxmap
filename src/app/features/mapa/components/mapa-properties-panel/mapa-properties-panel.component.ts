@@ -17,7 +17,7 @@ import type {
 } from '../../data-access/mapa.models';
 import type { MapaMaterialesCaja, MapaNapClientes } from '../../data-access/mapa.models';
 import { MapaElementFormComponent } from '../mapa-element-form/mapa-element-form.component';
-import { AuditoriaRegistroComponent } from '../auditoria-registro/auditoria-registro.component';
+import { AuditoriaRegistroComponent, type AuditoriaExtraRow } from '../auditoria-registro/auditoria-registro.component';
 
 export type PropertiesPanelTab = 'edicion' | 'equipamiento' | 'historial' | 'soporte' | 'materiales';
 
@@ -47,6 +47,10 @@ export class MapaPropertiesPanelComponent implements OnChanges {
   @Input() soporte: MapaNapClientes | null = null;
   @Input() soporteLoading = false;
   @Input() soporteError: string | null = null;
+  /** Cambiar el splitter (1/8 - 1/16) desde la pestana Clientes. Privilegio de red. */
+  @Input() puedeEditarSplitter = false;
+  @Input() puedeDesbloquearSplitter = false;
+  @Input() splitterSaving = false;
 
   /** Pestana Materiales: espejo de lo que el tecnico cargo en la orden. Solo vista. */
   @Input() materiales: MapaMaterialesCaja | null = null;
@@ -61,6 +65,13 @@ export class MapaPropertiesPanelComponent implements OnChanges {
   /** Se dispara al abrir Soporte (carga perezosa) y al apretar el boton de releer. */
   @Output() soporteRefresh = new EventEmitter<MapaElemento>();
   @Output() materialesRefresh = new EventEmitter<MapaElemento>();
+  @Output() splitterChange = new EventEmitter<string>();
+  /** Historial de una NAP: tambien lo que hicieron los tecnicos (amarres, retiros, activacion). */
+  @Input() movimientos: AuditoriaExtraRow[] = [];
+  @Output() movimientosRefresh = new EventEmitter<MapaElemento>();
+
+  /** Desbloqueo temporal del splitter (se pierde al cambiar de elemento o al guardar). */
+  readonly splitterDesbloqueado = signal(false);
 
   @ViewChild(MapaElementFormComponent) elementForm?: MapaElementFormComponent;
 
@@ -77,11 +88,14 @@ export class MapaPropertiesPanelComponent implements OnChanges {
     }
 
     if (changes['elemento']) {
+      this.splitterDesbloqueado.set(false);
+      this.verHistorial.set(false);
       if (this.elemento) {
         const pedida = this.requestedTab ?? 'edicion';
         // Si venia en Equipamiento y el punto nuevo no la admite, no dejarlo parado
         // en una pestana que ya no esta.
         this.activeTab.set(pedida === 'equipamiento' && !this.admiteEquipamiento() ? 'edicion' : pedida);
+        if (this.activeTab() === 'historial' && this.esNap) this.movimientosRefresh.emit(this.elemento);
       } else {
         this.activeTab.set('edicion');
       }
@@ -90,6 +104,7 @@ export class MapaPropertiesPanelComponent implements OnChanges {
 
     if (changes['requestedTab'] && this.requestedTab) {
       this.activeTab.set(this.requestedTab);
+      if (this.requestedTab === 'historial' && this.esNap && this.elemento) this.movimientosRefresh.emit(this.elemento);
     }
   }
 
@@ -128,6 +143,9 @@ export class MapaPropertiesPanelComponent implements OnChanges {
     if (tab === 'materiales' && !this.materiales && !this.materialesLoading && this.elemento) {
       this.materialesRefresh.emit(this.elemento);
     }
+    if (tab === 'historial' && this.esNap && this.elemento) {
+      this.movimientosRefresh.emit(this.elemento);
+    }
   }
 
   /**
@@ -153,6 +171,35 @@ export class MapaPropertiesPanelComponent implements OnChanges {
   cantidadCorta(v: number | null | undefined): string {
     if (v == null) return '—';
     return Number.isInteger(v) ? String(v) : String(Math.round(v * 100) / 100);
+  }
+
+  /** Se puede tocar 1/8 - 1/16: con permiso, y si ya estaba fijado, solo tras desbloquear. */
+  splitterEditable(): boolean {
+    if (!this.puedeEditarSplitter || this.splitterSaving || this.soporteLoading || !this.soporte) return false;
+    return !this.soporte.bloqueado || this.splitterDesbloqueado();
+  }
+
+  mostrarDesbloqueo(): boolean {
+    return !!this.soporte?.bloqueado && !this.splitterDesbloqueado()
+      && this.puedeDesbloquearSplitter && !this.splitterSaving;
+  }
+
+  elegirSplitter(valor: string) {
+    if (!this.splitterEditable() || this.soporte?.splitter === valor) return;
+    this.splitterDesbloqueado.set(false);
+    this.splitterChange.emit(valor);
+  }
+
+  readonly verHistorial = signal(false);
+
+  motivoTxt(m: string | null | undefined): string {
+    switch (String(m ?? '').toUpperCase()) {
+      case 'BAJA': return 'Saldado · puerto liberado';
+      case 'CAMBIO_NAP': return 'Se cambió de NAP';
+      case 'CAMBIO_DOMICILIO': return 'Cambio de domicilio';
+      case 'CORRECCION': return 'Corrección';
+      default: return m || '—';
+    }
   }
 
   esEstadoActivo(estado: string | null | undefined): boolean {

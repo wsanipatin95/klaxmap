@@ -98,6 +98,7 @@ export interface ZteOltRow {
   tempMaxC: number | null; tempHotSlot: number | null; lastSystemAt: string | null;
   idOltPerfil: number | null;
   idRedOltMarca: number | null;
+  snmpLiviano?: boolean;
 }
 
 /** Perfil del catálogo multimarca (marca · modelo · firmware) para el combo "Tipo de OLT". */
@@ -118,6 +119,8 @@ export interface OnuRow {
   description: string | null; distanceM: number | null; phaseState: string; adminState: string | null;
   contratoEstado?: string | null; contratoEstadoId?: number | null;
   onuRxDbm: number | null; onuTxDbm: number | null; oltRxDbm: number | null; oltTxDbm: number | null;
+  /** Cuando se leyo de verdad la potencia (null = antes de guardar la hora, o nunca). */
+  rxReadAt?: string | null;
   onuInRateBps: number | null; onuOutRateBps: number | null; onuInTotalBytes: number | null; onuOutTotalBytes: number | null;
   lastCause: string | null; offlineHistory: string | null; lastSeenAt: string | null; updatedAt: string | null;
   serviceState: string | null; serviceStateSince: string | null;
@@ -132,6 +135,9 @@ export class NocApi {
   updateDevice(id: number, body: any): Observable<any> { return this.http.put<ApiEnvelope<any>>(`${API}/devices/${id}`, body).pipe(map(unwrap)); }
   deviceSsh(id: number): Observable<any> { return this.http.get<ApiEnvelope<any>>(`${API}/devices/${id}/ssh`).pipe(map(unwrap)); }
   devicePoll(id: number): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/devices/${id}/poll`, {}).pipe(map(unwrap)); }
+  energiaHistorial(id: number): Observable<any> { return this.http.get<ApiEnvelope<any>>(`${API}/energia/${id}/historial`).pipe(map(unwrap)); }
+  energiaMantenimiento(id: number, body: { horometro?: number | null; nota?: string }): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/energia/${id}/mantenimiento`, body).pipe(map(unwrap)); }
+  energiaGenerador(id: number, body: { cada_horas?: number | null; horometro?: number | null }): Observable<any> { return this.http.put<ApiEnvelope<any>>(`${API}/energia/${id}/generador`, body).pipe(map(unwrap)); }
   deleteDevice(id: number): Observable<any> { return this.http.delete<ApiEnvelope<any>>(`${API}/devices/${id}`).pipe(map(unwrap)); }
 
   // ---- Topologia de Red ----
@@ -162,6 +168,15 @@ export class NocApi {
   acsWifiCanal(contrato: string, channel: number, band?: string): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/acs/cpe/${encodeURIComponent(contrato)}/wifi/canal`, { channel, band }).pipe(map(unwrap)); }
   acsWifiRadio(contrato: string, body: { band?: string | null; width?: string | null; power?: number | null }): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/acs/cpe/${encodeURIComponent(contrato)}/wifi/radio`, body).pipe(map(unwrap)); }
   acsEnVivo(contrato: string): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/acs/cpe/${encodeURIComponent(contrato)}/en-vivo`, {}).pipe(map(unwrap)); }
+  acsClaveAdmin(contrato: string, clave?: string): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/acs/cpe/${encodeURIComponent(contrato)}/admin-clave`, { clave: clave || null }).pipe(map(unwrap)); }
+  acsDiag(contrato: string, tipo: string, host?: string): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/acs/cpe/${encodeURIComponent(contrato)}/diag`, { tipo, host }).pipe(map(unwrap)); }
+  acsDiagEstado(contrato: string): Observable<any> { return this.http.get<ApiEnvelope<any>>(`${API}/acs/cpe/${encodeURIComponent(contrato)}/diag`).pipe(map(unwrap)); }
+  acsWifiClaveVer(contrato: string): Observable<any> { return this.http.get<ApiEnvelope<any>>(`${API}/acs/cpe/${encodeURIComponent(contrato)}/wifi-clave`).pipe(map(unwrap)); }
+  /** WAN (enlace, Mbps, internet, IP) y puertos LAN con cable, de la ultima lectura del router. */
+  acsPuertos(contrato: string): Observable<any> { return this.http.get<ApiEnvelope<any>>(`${API}/acs/cpe/${encodeURIComponent(contrato)}/puertos`).pipe(map(unwrap)); }
+  acsWifiUnificar(contrato: string): Observable<any> { return this.http.get<ApiEnvelope<any>>(`${API}/acs/cpe/${encodeURIComponent(contrato)}/wifi-unificar`).pipe(map(unwrap)); }
+  acsWifiUnificarSet(contrato: string, activo: boolean): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/acs/cpe/${encodeURIComponent(contrato)}/wifi-unificar`, { activo }).pipe(map(unwrap)); }
+  acsAbrirWeb(contrato: string, puerto: number): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/acs/cpe/${encodeURIComponent(contrato)}/web`, { puerto }).pipe(map(unwrap)); }
   acsWifiBandas(contrato: string): Observable<any[]> { return this.http.get<ApiEnvelope<any[]>>(`${API}/acs/cpe/${encodeURIComponent(contrato)}/wifi-bandas`).pipe(map(unwrap)); }
   acsWifiOptimizar(contrato: string): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/acs/cpe/${encodeURIComponent(contrato)}/wifi/optimizar`, {}).pipe(map(unwrap)); }
   acsLeerHosts(contrato: string): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/acs/cpe/${encodeURIComponent(contrato)}/hosts/leer`, {}).pipe(map(unwrap)); }
@@ -200,6 +215,7 @@ export class NocApi {
   }
 
   // ---- ZTE ONU (clientes) ----
+  oltcLiviano(oltId: number, activo: boolean): Observable<any> { return this.http.put<ApiEnvelope<any>>(`${API}/olt-config/olt/${oltId}/liviano`, { activo }).pipe(map(unwrap)); }
   zteOlts(): Observable<ZteOltRow[]> { return this.http.get<ApiEnvelope<ZteOltRow[]>>(`${API}/zte/olts`).pipe(map(unwrap)); }
   zteCreateOlt(body: any): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/zte/olts`, body).pipe(map(unwrap)); }
   zteOnus(): Observable<OnuRow[]> { return this.http.get<ApiEnvelope<OnuRow[]>>(`${API}/zte/onus`).pipe(map(unwrap)); }

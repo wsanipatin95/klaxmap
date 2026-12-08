@@ -138,6 +138,10 @@ import { NocNotify } from '../services/noc-notify';
                     <label class="sw"><input type="checkbox" [(ngModel)]="cfg.write_enabled"><i></i></label>
                   </div>
                   <div class="cf-tg">
+                    <div class="cf-l">Clave de admin en cada router <span class="hlp" tabindex="0" data-tip="El NOC le pone a cada router una clave de administración propia (cifrada, se ve en la ficha) y se la vuelve a poner sola después de cada actualización de firmware.">?</span></div>
+                    <label class="sw"><input type="checkbox" [(ngModel)]="cfg.admin_gestionar"><i></i></label>
+                  </div>
+                  <div class="cf-tg">
                     <div class="cf-l">Optimizar WiFi de noche <span class="hlp" tabindex="0" data-tip="A las 03:15 pone canal automático y potencia máxima.">?</span></div>
                     <label class="sw"><input type="checkbox" [(ngModel)]="cfg.wifi_optimize_enabled"><i></i></label>
                   </div>
@@ -220,6 +224,29 @@ import { NocNotify } from '../services/noc-notify';
                 @if (d.contrato) { <span class="dot">·</span> Contrato <b class="mono">{{ d.contrato }}</b> }
                 <span class="dot">·</span> Visto {{ rel(d.lastInformAt) }}
               </div>
+                @if (d.contrato && puertos(); as pt) {
+                  <div class="rx-ports">
+                    @if (pt.wan; as w) {
+                      <span class="pt" [class.ok]="w.conectado && (!w.mbps || w.mbps >= 1000)" [class.warn]="w.conectado && w.mbps && w.mbps < 1000" [class.bad]="w.conectado === false"
+                            [title]="w.conectado === false ? 'El puerto WAN no tiene cable / enlace con la ONU' : 'Puerto WAN (cable a la ONU)' + (w.duplex ? ' · ' + w.duplex : '')">
+                        <i class="pi pi-arrow-right-arrow-left"></i> WAN <b>{{ w.conectado === false ? 'sin enlace' : (velTxt(w.mbps) || 'conectado') }}</b>
+                      </span>
+                    }
+                    @if (pt.internet; as n) {
+                      <span class="pt" [class.ok]="n.ok" [class.bad]="n.ok === false" [title]="n.estado ? 'Estado de la conexión: ' + n.estado : 'IP pública/WAN del router'">
+                        <i class="pi pi-globe"></i> Internet <b class="mono">{{ n.ok === false ? 'caído' : (n.ip || 'sí') }}</b>
+                      </span>
+                    }
+                    @if (pt.lan?.length) {
+                      <span class="pt pt-lan" title="Puertos LAN: en verde los que tienen un equipo conectado por cable">
+                        <i class="pi pi-server"></i> LAN
+                        @for (l of pt.lan; track l.n) {
+                          <em [class.on]="l.conectado" [title]="'LAN ' + l.n + ': ' + (l.conectado ? (velTxt(l.mbps) || 'conectado') : 'sin cable')">{{ l.n }}</em>
+                        }
+                      </span>
+                    }
+                  </div>
+                }
             </div>
             <span class="rx-st" [class.on]="dOnline(d)"><i></i>{{ dOnline(d) ? 'En línea' : 'Sin conexión' }}</span>
             <button class="x" (click)="closeModal()" title="Cerrar"><i class="pi pi-times"></i></button>
@@ -228,7 +255,7 @@ import { NocNotify } from '../services/noc-notify';
           @if (d.contrato) {
             <div class="rx-tools">
               <button class="tb" (click)="refresh(d)" title="Volver a leer todo del router"><i class="pi pi-refresh"></i> Refrescar</button>
-              <button class="tb" (click)="optimizar(d)" title="Canal automático (menos interferencia) + potencia máxima"><i class="pi pi-bolt"></i> Optimizar WiFi</button>
+              @if (!radioNA(d)) { <button class="tb" (click)="optimizar(d)" title="Canal automático (menos interferencia) + potencia máxima"><i class="pi pi-bolt"></i> Optimizar WiFi</button> }
               <button class="tb warn" (click)="wifiEdit.set('reiniciar')"><i class="pi pi-power-off"></i> Reiniciar</button>
               <span class="sp"></span>
               <div class="more">
@@ -236,6 +263,7 @@ import { NocNotify } from '../services/noc-notify';
                 @if (masOpen()) {
                   <div class="menu" (click)="$event.stopPropagation()">
                     <button (click)="masOpen.set(false); connreq(d)"><i class="pi pi-send"></i> Llamar al router ahora</button>
+                    <button (click)="masOpen.set(false); webPuerto = 80; webRes.set(null); wifiEdit.set('web')"><i class="pi pi-external-link"></i> Abrir web del router</button>
                     <button (click)="masOpen.set(false); abrirArbol(d)"><i class="pi pi-sitemap"></i> Explorar parámetros</button>
                     <button (click)="masOpen.set(false); abrirContrato(d)"><i class="pi pi-id-card"></i> Cambiar contrato</button>
                     <hr>
@@ -246,6 +274,16 @@ import { NocNotify } from '../services/noc-notify';
             </div>
           }
 
+          @if (d.contrato) {
+            <nav class="rx-tabs">
+              <button class="rx-tab" [class.on]="rxTab() === 'wifi'" (click)="rxTab.set('wifi')"><i class="pi pi-wifi"></i> WiFi</button>
+              <button class="rx-tab" [class.on]="rxTab() === 'equipos'" (click)="rxTab.set('equipos')"><i class="pi pi-desktop"></i> Equipos <span class="n">{{ hosts().length || (d.connectedHosts ?? 0) }}</span></button>
+              <button class="rx-tab" [class.on]="rxTab() === 'diag'" (click)="rxTab.set('diag')"><i class="pi pi-gauge"></i> Diagnóstico @if (diagCorriendo()) { <span class="dotp" title="Hay una prueba corriendo"></span> }</button>
+              <button class="rx-tab" [class.on]="rxTab() === 'seguridad'" (click)="rxTab.set('seguridad')"><i class="pi pi-shield"></i> Seguridad</button>
+              <button class="rx-tab" [class.on]="rxTab() === 'actividad'" (click)="rxTab.set('actividad')"><i class="pi pi-history"></i> Actividad @if (pendientes() > 0) { <span class="n">{{ pendientes() }}</span> }</button>
+              <button class="rx-tab" [class.on]="rxTab() === 'datos'" (click)="rxTab.set('datos')"><i class="pi pi-info-circle"></i> Datos</button>
+            </nav>
+          }
           <div class="mb rx-mb">
             @if (d.contrato) {
               @if (reinicio(d); as r) {
@@ -262,8 +300,15 @@ import { NocNotify } from '../services/noc-notify';
                 }
               }
 
+              @if (rxTab() === 'wifi') {
               <section class="rx-sec">
                 <div class="rx-sh"><h4>Redes WiFi</h4>
+                  @if (unif()?.soportado) {
+                    <label class="unif" [title]="'Una sola red para 2,4 y 5 GHz: el router elige la banda para cada equipo'">
+                      <input type="checkbox" [checked]="!!unif()?.activo" [disabled]="unifEnviando()" (change)="cambiarUnificar(d, $any($event.target).checked)">
+                      <i></i> Una sola red{{ unif()?.activo === null ? ' (sin leer)' : '' }}
+                    </label>
+                  }
                   @if (redes(d).length > 1) {
                     <span class="rx-lk">
                       <a (click)="abrirNombre(null)">Nombre en ambas</a> ·
@@ -276,7 +321,11 @@ import { NocNotify } from '../services/noc-notify';
                     <div class="net">
                       <div class="net-top">
                         <span class="btag" [class.b5]="b.banda === '5GHz'">{{ bandaTxt(b.banda) }}</span>
-                        <span class="net-ch">Canal <b>{{ b.canal || '—' }}</b>@if (b.autoCanal) { <em>auto</em> }</span>
+                        @if (b.radioNoAplica) {
+                          <span class="net-ch net-na" title="Este modelo acepta canal, ancho y potencia por TR-069 pero no los aplica. Lo que reporta no es lo real: se cambian desde la web del router.">Canal y ancho: desde la web</span>
+                        } @else {
+                          <span class="net-ch">Canal <b>{{ b.canal || '—' }}</b>@if (b.autoCanal) { <em>auto</em> }</span>
+                        }
                       </div>
                       <div class="net-ssid" [title]="b.ssid || ''">{{ b.ssid || '—' }}</div>
                       @if (b.ancho || b.potencia) {
@@ -285,10 +334,21 @@ import { NocNotify } from '../services/noc-notify';
                           @if (b.potencia) { <span>Potencia <b>{{ potTxt(b.potencia, b.potenciaOpciones) }}</b></span> }
                         </div>
                       }
+                      <div class="net-key">
+                        <span>Clave</span>
+                        @if (claveVis()[b.banda]; as c) {
+                          <b class="mono">{{ c }}</b>
+                          <button class="kb" (click)="ocultarClave(b.banda)" title="Ocultar"><i class="pi pi-eye-slash"></i></button>
+                          <button class="kb" (click)="copiar(c)" title="Copiar"><i class="pi pi-copy"></i></button>
+                        } @else {
+                          <b>••••••••</b>
+                          <button class="kb" (click)="verClave(d, b.banda)" title="Ver clave"><i class="pi" [class.pi-eye]="!claveCargando()" [class.pi-spinner]="claveCargando()" [class.pi-spin]="claveCargando()"></i></button>
+                        }
+                      </div>
                       <div class="net-acts">
                         <button (click)="abrirNombre(b.banda)"><i class="pi pi-pencil"></i> Nombre</button>
                         <button (click)="abrirClave(b.banda)"><i class="pi pi-key"></i> Clave</button>
-                        <button (click)="abrirCanal(b.banda)"><i class="pi pi-sliders-h"></i> Canal</button>
+                        @if (!b.radioNoAplica) { <button (click)="abrirCanal(b.banda)"><i class="pi pi-sliders-h"></i> Canal</button> }
                         @if ((b.anchoOpciones?.length || 0) > 0 || (b.potenciaOpciones?.length || 0) > 0) {
                           <button (click)="abrirRadio(b)" title="Ancho de canal y potencia de transmisión"><i class="pi pi-chart-bar"></i> Potencia</button>
                         }
@@ -297,7 +357,9 @@ import { NocNotify } from '../services/noc-notify';
                   }
                 </div>
               </section>
+              }
 
+              @if (rxTab() === 'equipos') {
               <section class="rx-sec">
                 <div class="rx-sh">
                   <h4>Equipos conectados <span class="cnt">{{ hosts().length || (d.connectedHosts ?? 0) }}</span></h4>
@@ -328,7 +390,155 @@ import { NocNotify } from '../services/noc-notify';
                   <div class="tkempty">{{ hostsVacioTxt(d) }}</div>
                 }
               </section>
+              }
 
+              @if (rxTab() === 'seguridad') {
+              <p class="rx-help">La clave para entrar a la página del router. El NOC pone una distinta en cada router y la vuelve a poner si una actualización la borra.</p>
+              <div class="adm">
+                <span class="adm-l"><i class="pi pi-shield"></i> Clave de administración del router</span>
+                @if (claveVis()['ADMIN']; as c) {
+                  <b class="mono">{{ c }}</b>
+                  <button class="kb" (click)="ocultarClave('ADMIN')" title="Ocultar"><i class="pi pi-eye-slash"></i></button>
+                  <button class="kb" (click)="copiar(c)" title="Copiar"><i class="pi pi-copy"></i></button>
+                } @else {
+                  <b>••••••••</b>
+                  <button class="kb" (click)="verClave(d, 'ADMIN')" title="Ver clave"><i class="pi pi-eye"></i></button>
+                }
+                <button class="tb sm" (click)="ponerClaveAdmin(d)" title="El NOC genera una clave distinta para este router y se la pone"><i class="pi pi-key"></i> Poner nueva</button>
+              </div>
+              }
+
+              @if (rxTab() === 'diag') {
+              <section class="rx-sec">
+                <div class="rx-sh"><h4>Diagnóstico desde el router</h4>
+                  <span class="dx-hint" title="Las pruebas las corre el propio router. Sirven para saber si el problema es del servicio o del WiFi de la casa.">
+                    <i class="pi pi-question-circle"></i></span>
+                  <span class="dx-dest" title="A dónde hacen ping y la ruta">Destino
+                    <input class="dg-host" [(ngModel)]="diagHost" placeholder="8.8.8.8"></span>
+                </div>
+                @let dm = diagMap();
+                <div class="dx-grid">
+
+                  <!-- Velocidad: bajada y subida juntas -->
+                  <div class="dx-card dx-wide">
+                    <div class="dx-top">
+                      <span class="dx-ic"><i class="pi pi-gauge"></i></span>
+                      <div class="dx-tt"><b>Velocidad</b><span>Mide contra el servidor del NOC</span></div>
+                    </div>
+                    <div class="dx-speed">
+                      @for (k of ['bajada', 'subida']; track k) {
+                        @let r = dm[k];
+                        <div class="dx-sp">
+                          <div class="dx-sp-h">
+                            <span><i class="pi" [class.pi-arrow-down]="k === 'bajada'" [class.pi-arrow-up]="k === 'subida'"></i> {{ k === 'bajada' ? 'Bajada' : 'Subida' }}</span>
+                            <button class="dx-go" [disabled]="diagCorriendo()" (click)="lanzarDiag(d, k)">{{ r?.estado === 'listo' ? 'Repetir' : 'Medir' }}</button>
+                          </div>
+                          @if (r?.estado === 'corriendo') {
+                            <div class="dx-run"><i class="pi pi-spin pi-spinner"></i> Midiendo…</div>
+                          } @else if (r?.estado === 'error') {
+                            <div class="dx-err" [title]="r.error || ''"><i class="pi pi-exclamation-circle"></i> {{ diagErrorTxt(r.error) }}</div>
+                          } @else if (r?.estado === 'listo' && r.res) {
+                            <div class="dx-num">{{ r.res.mbps ?? '—' }}<small>Mbps</small></div>
+                            <div class="dx-meta">{{ r.res.mbytes }} MB en {{ r.res.segundos }} s · {{ rel(r.fecha) }}</div>
+                          } @else {
+                            <div class="dx-empty">Sin medir</div>
+                          }
+                        </div>
+                      }
+                    </div>
+                  </div>
+
+                  <!-- Ping -->
+                  @let rp = dm['ping'];
+                  <div class="dx-card">
+                    <div class="dx-top">
+                      <span class="dx-ic"><i class="pi pi-wave-pulse"></i></span>
+                      <div class="dx-tt"><b>Latencia</b><span>10 pings a {{ diagHost || '8.8.8.8' }}</span></div>
+                      <button class="dx-go" [disabled]="diagCorriendo()" (click)="lanzarDiag(d, 'ping')">{{ rp?.estado === 'listo' ? 'Repetir' : 'Probar' }}</button>
+                    </div>
+                    @if (rp?.estado === 'corriendo') {
+                      <div class="dx-run"><i class="pi pi-spin pi-spinner"></i> Haciendo ping…</div>
+                    } @else if (rp?.estado === 'error') {
+                      <div class="dx-err" [title]="rp.error || ''"><i class="pi pi-exclamation-circle"></i> {{ diagErrorTxt(rp.error) }}</div>
+                    } @else if (rp?.estado === 'listo' && rp.res; as x) {
+                      <div class="dx-row">
+                        <div class="dx-num">{{ x.promedioMs ?? '—' }}<small>ms</small></div>
+                        <span class="dx-pill" [class]="'dx-pill ' + calidadPing(x.promedioMs).c">{{ calidadPing(x.promedioMs).t }}</span>
+                      </div>
+                      <div class="dx-kv">
+                        <span>Pérdida <b [class.dx-bad]="perdida(x) > 0">{{ perdida(x) }}%</b></span>
+                        <span>Mín <b>{{ x.minMs ?? '—' }} ms</b></span>
+                        <span>Máx <b>{{ x.maxMs ?? '—' }} ms</b></span>
+                      </div>
+                      <div class="dx-meta">{{ rel(rp.fecha) }}</div>
+                    } @else {
+                      <div class="dx-empty">Sin probar</div>
+                    }
+                  </div>
+
+                  <!-- Traceroute -->
+                  @let rt = dm['traza'];
+                  <div class="dx-card">
+                    <div class="dx-top">
+                      <span class="dx-ic"><i class="pi pi-sitemap"></i></span>
+                      <div class="dx-tt"><b>Ruta</b><span>Por dónde sale hasta {{ diagHost || '8.8.8.8' }}</span></div>
+                      <button class="dx-go" [disabled]="diagCorriendo()" (click)="lanzarDiag(d, 'traza')">{{ rt?.estado === 'listo' ? 'Repetir' : 'Probar' }}</button>
+                    </div>
+                    @if (rt?.estado === 'corriendo') {
+                      <div class="dx-run"><i class="pi pi-spin pi-spinner"></i> Trazando la ruta…</div>
+                    } @else if (rt?.estado === 'error') {
+                      <div class="dx-err" [title]="rt.error || ''"><i class="pi pi-exclamation-circle"></i> {{ diagErrorTxt(rt.error) }}</div>
+                    } @else if (rt?.estado === 'listo' && rt.res; as x) {
+                      <ol class="dx-hops">
+                        @for (h of (x.saltos || []); track $index) {
+                          <li><span class="dx-hn">{{ $index + 1 }}</span><span class="mono">{{ h.ip || h.host || '* * *' }}</span><em>{{ h.ms ? h.ms + ' ms' : '' }}</em></li>
+                        }
+                      </ol>
+                      <div class="dx-meta">{{ (x.saltos || []).length }} saltos · {{ rel(rt.fecha) }}</div>
+                    } @else {
+                      <div class="dx-empty">Sin probar</div>
+                    }
+                  </div>
+
+                  <!-- Redes vecinas -->
+                  @let rv = dm['vecinos'];
+                  <div class="dx-card dx-wide">
+                    <div class="dx-top">
+                      <span class="dx-ic"><i class="pi pi-wifi"></i></span>
+                      <div class="dx-tt"><b>Redes vecinas</b><span>Las WiFi que el router ve alrededor</span></div>
+                      <button class="dx-go" [disabled]="diagCorriendo()" (click)="lanzarDiag(d, 'vecinos')">{{ rv?.estado === 'listo' ? 'Repetir' : 'Escanear' }}</button>
+                    </div>
+                    @if (rv?.estado === 'corriendo') {
+                      <div class="dx-run"><i class="pi pi-spin pi-spinner"></i> Escaneando…</div>
+                    } @else if (rv?.estado === 'error') {
+                      <div class="dx-err" [title]="rv.error || ''"><i class="pi pi-exclamation-circle"></i> {{ diagErrorTxt(rv.error) }}</div>
+                    } @else if (rv?.estado === 'listo' && rv.res; as x) {
+                      <div class="dx-kv">
+                        <span><b>{{ (x.redes || []).length }}</b> redes</span>
+                        @for (c of canalesTop(x.redes); track c.canal) {
+                          <span>Canal <b>{{ c.canal }}</b> · {{ c.n }} redes</span>
+                        }
+                        <span class="dx-meta">{{ rel(rv.fecha) }}</span>
+                      </div>
+                      <div class="dx-tbl">
+                        <div class="dx-th"><span>Red</span><span>Canal</span><span>Señal</span></div>
+                        @for (n of redesOrden(x.redes); track $index) {
+                          <div class="dx-tr">
+                            <span class="dx-ssid" [title]="n.ssid || ''">{{ n.ssid || '(oculta)' }}</span>
+                            <span class="mono">{{ n.canal || '—' }}</span>
+                            <span class="dx-sig"><i [style.width.%]="senalPct(n.senal)" [class]="senalCls(n.senal)"></i><em>{{ n.senal ? n.senal + ' dBm' : '—' }}</em></span>
+                          </div>
+                        }
+                      </div>
+                    } @else {
+                      <div class="dx-empty">Sin escanear</div>
+                    }
+                  </div>
+                </div>
+              </section>
+              }
+
+              @if (rxTab() === 'actividad') {
               <section class="rx-sec">
                 <div class="rx-sh"><h4>Actividad</h4></div>
                 @if (tareas().length) {
@@ -340,6 +550,9 @@ import { NocNotify } from '../services/noc-notify';
                           <div class="at"><b>{{ taskName(t) }}</b> <span class="as">{{ taskLabel(t.status) }}</span></div>
                           <div class="am">{{ t.createdBy || 'sistema' }} · {{ rel(t.createdAt) }}</div>
                           @if (t.errorMessage) { <div class="ae"><i class="pi pi-exclamation-triangle"></i> {{ t.errorMessage }}</div> }
+                          @if (t.taskType === 'SET_WIFI_PASSWORD' && (t.errorMessage || '').includes('9007')) {
+                            <div class="ah">El router no aceptó esa clave. Usa 8 a 63 caracteres: letras sin tilde, números y símbolos comunes; sin ñ ni espacios.{{ esHuawei(d) ? ' En Huawei además: MAYÚSCULA, minúscula, número y símbolo.' : '' }}</div>
+                          }
                         </div>
                       </li>
                     }
@@ -349,6 +562,7 @@ import { NocNotify } from '../services/noc-notify';
                   <div class="tkempty">Sin actividad todavía.</div>
                 }
               </section>
+              }
             } @else {
               <section class="rx-sec">
                 <div class="rx-sh"><h4>Asignar contrato</h4></div>
@@ -360,8 +574,9 @@ import { NocNotify } from '../services/noc-notify';
               </section>
             }
 
-            <details class="rx-det">
-              <summary>Datos técnicos</summary>
+            @if (!d.contrato || rxTab() === 'datos') {
+            <div class="rx-datos">
+              @if (!d.contrato) { <div class="rx-sh"><h4>Datos técnicos</h4></div> }
               <div class="dgrid">
                 <div><span>IP cliente</span><b class="mono">{{ d.ipCliente || '—' }}</b></div>
                 <div><span>IP KLAX</span><b class="mono">{{ d.ipKlax || '—' }}</b></div>
@@ -380,7 +595,8 @@ import { NocNotify } from '../services/noc-notify';
                 <div><span>Registrado</span><b>{{ abs(d.createdAt) }}</b></div>
                 <div><span>Llamada directa</span><b>{{ d.hasConnReq ? (d.cgnat ? 'No (CGNAT)' : 'Disponible') : '—' }}</b></div>
               </div>
-            </details>
+            </div>
+            }
           </div>
         </div>
       </div>
@@ -439,7 +655,7 @@ import { NocNotify } from '../services/noc-notify';
         <div class="acsov2" (click)="wifiEdit.set(null)">
           <div class="acsmd2" (click)="$event.stopPropagation()">
             <div class="mh">
-              <div class="mhx"><div class="mt">{{ wifiEdit() === 'nombre' ? 'Cambiar nombre WiFi' : (wifiEdit() === 'canal' ? 'Cambiar canal WiFi' : (wifiEdit() === 'contrato' ? 'Cambiar contrato' : (wifiEdit() === 'reiniciar' ? 'Reiniciar router' : (wifiEdit() === 'radio' ? 'Ancho de canal y potencia · ' + bandaTxt(radioB?.banda) : 'Cambiar clave WiFi')))) }}</div></div>
+              <div class="mhx"><div class="mt">{{ wifiEdit() === 'nombre' ? 'Cambiar nombre WiFi' : (wifiEdit() === 'canal' ? 'Cambiar canal WiFi' : (wifiEdit() === 'contrato' ? 'Cambiar contrato' : (wifiEdit() === 'reiniciar' ? 'Reiniciar router' : (wifiEdit() === 'radio' ? 'Ancho de canal y potencia · ' + bandaTxt(radioB?.banda) : (wifiEdit() === 'web' ? 'Abrir web del router' : 'Cambiar clave WiFi'))))) }}</div></div>
               <button class="x" (click)="wifiEdit.set(null)" title="Cerrar"><i class="pi pi-times"></i></button>
             </div>
             <div class="mb">
@@ -485,6 +701,27 @@ import { NocNotify } from '../services/noc-notify';
                   <button class="btn" (click)="wifiEdit.set(null)">Cancelar</button>
                   <button class="btn danger" (click)="reboot(d)"><i class="pi pi-replay"></i> Sí, reiniciar</button>
                 </div>
+              } @else if (wifiEdit() === 'web') {
+                @if (webRes(); as w) {
+                  <div class="webok">
+                    <i class="pi pi-check-circle"></i>
+                    <div>
+                      <b>Abierta por {{ w.minutos }} min</b>
+                      <span>{{ w.soloIp ? 'Solo desde tu IP (' + w.soloIp + ').' : 'Desde cualquier IP mientras esté abierta.' }} Router: {{ w.destino }}</span>
+                      <a [href]="w.url" target="_blank" rel="noopener">{{ w.url }}</a>
+                    </div>
+                  </div>
+                  <div class="mbtns"><a class="btn pri" [href]="w.url" target="_blank" rel="noopener"><i class="pi pi-external-link"></i> Abrir de nuevo</a></div>
+                } @else {
+                  <p class="mut" style="font-size:12.5px;margin:0 0 10px">Abre la página de administración del router en una pestaña nueva, por unos minutos. El router tiene que tener la administración remota prendida y el NOC tiene que llegar a su IP WAN ({{ d.wanIp || 'sin IP' }}).</p>
+                  <label class="lbl">Puerto de la web del router</label>
+                  <select class="inp full" [(ngModel)]="webPuerto">
+                    <option [ngValue]="80">80 (http)</option>
+                    <option [ngValue]="8080">8080 (http)</option>
+                    <option [ngValue]="443">443 (https)</option>
+                  </select>
+                  <div class="mbtns"><button class="btn pri" [disabled]="webAbriendo()" (click)="abrirWeb(d)"><i class="pi" [class.pi-external-link]="!webAbriendo()" [class.pi-spinner]="webAbriendo()" [class.pi-spin]="webAbriendo()"></i> {{ webAbriendo() ? 'Abriendo…' : 'Abrir' }}</button></div>
+                }
               } @else if (wifiEdit() === 'contrato') {
                 <label class="lbl">Contrato del cliente</label>
                 <input class="inp full" [(ngModel)]="nuevoContrato" placeholder="Ej. 203619">
@@ -500,8 +737,20 @@ import { NocNotify } from '../services/noc-notify';
                     @for (b of redes(d); track $index) { <button [class.on]="editBanda === b.banda" (click)="editBanda = b.banda">{{ bandaTxt(b.banda) }}</button> }
                   </div>
                 }
-                <label class="lbl">Nueva clave (mín. 8){{ editBanda ? ' · ' + bandaTxt(editBanda) : '' }}</label>
+                <label class="lbl">Nueva clave{{ editBanda ? ' · ' + bandaTxt(editBanda) : '' }}</label>
                 <input class="inp full" [(ngModel)]="wifiClave" placeholder="Nueva clave WiFi">
+                @if (esHuawei(d)) {
+                  <div class="reglas">
+                    <span [class.ok]="wifiClave.length >= 8"><i class="pi" [class.pi-check]="wifiClave.length >= 8" [class.pi-circle]="wifiClave.length < 8"></i> 8 o más</span>
+                    <span [class.ok]="tiene(wifiClave, 'may')"><i class="pi" [class.pi-check]="tiene(wifiClave, 'may')" [class.pi-circle]="!tiene(wifiClave, 'may')"></i> MAYÚSCULA</span>
+                    <span [class.ok]="tiene(wifiClave, 'min')"><i class="pi" [class.pi-check]="tiene(wifiClave, 'min')" [class.pi-circle]="!tiene(wifiClave, 'min')"></i> minúscula</span>
+                    <span [class.ok]="tiene(wifiClave, 'num')"><i class="pi" [class.pi-check]="tiene(wifiClave, 'num')" [class.pi-circle]="!tiene(wifiClave, 'num')"></i> número</span>
+                    <span [class.ok]="tiene(wifiClave, 'sim')"><i class="pi" [class.pi-check]="tiene(wifiClave, 'sim')" [class.pi-circle]="!tiene(wifiClave, 'sim')"></i> símbolo</span>
+                  </div>
+                }
+                <p class="mut" style="font-size:11.5px;margin:6px 0 0" [class.errtxt]="wifiClave && claveInvalida(wifiClave, d)">
+                  {{ wifiClave && claveInvalida(wifiClave, d) ? claveInvalida(wifiClave, d) : (esHuawei(d) ? 'Huawei pide clave compleja. Ejemplo: Casa2024*' : '8 a 63 caracteres: letras sin tilde, números y símbolos comunes. Sin ñ ni espacios al inicio o al final.') }}
+                </p>
                 <div class="mbtns"><button class="btn pri" (click)="wifiPass(d)">Guardar</button></div>
               }
             </div>
@@ -671,7 +920,28 @@ import { NocNotify } from '../services/noc-notify';
     /* Ficha del router (rediseño) */
     .acsmd.rx { max-width:780px; border-radius:16px; display:flex; flex-direction:column; overflow:hidden; }
     .acsmd.rx .rx-hd, .acsmd.rx .rx-tools { position:static; flex:none; }
-    .acsmd.rx .rx-mb { flex:1; overflow-y:auto; overscroll-behavior:contain; }
+    .acsmd.rx .rx-mb { flex:1; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; }
+    .acsmd.rx .rx-mb::-webkit-scrollbar { display:none; }
+    .acsmd.rx { height:min(640px, 88vh); }
+    .rx-ports { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+    .rx-ports .pt { display:inline-flex; align-items:center; gap:6px; height:24px; padding:0 10px; border-radius:999px; border:1px solid var(--line); background:#faf9fc; font-size:11.5px; color:var(--mut); cursor:default; }
+    .rx-ports .pt i { font-size:11px; }
+    .rx-ports .pt b { color:var(--ink); font-weight:700; }
+    .rx-ports .pt.ok { background:#f0fdf4; border-color:#bbf7d0; } .rx-ports .pt.ok i { color:#16a34a; }
+    .rx-ports .pt.warn { background:#fffbeb; border-color:#fde68a; } .rx-ports .pt.warn i, .rx-ports .pt.warn b { color:#b45309; }
+    .rx-ports .pt.bad { background:#fef2f2; border-color:#fecaca; } .rx-ports .pt.bad i, .rx-ports .pt.bad b { color:#b91c1c; }
+    .rx-ports .pt-lan em { font-style:normal; width:18px; height:18px; border-radius:5px; display:grid; place-items:center; font-size:10.5px; font-weight:700; background:#eceaf0; color:#a29bad; }
+    .rx-ports .pt-lan em.on { background:#22c55e; color:#fff; }
+    .rx-tabs { display:flex; gap:2px; padding:0 14px; border-bottom:1px solid var(--line); background:#fff; flex:none; overflow-x:auto; scrollbar-width:none; }
+    .rx-tabs::-webkit-scrollbar { display:none; }
+    .rx-tab { appearance:none; border:0; background:none; padding:11px 12px 10px; font:600 12.5px inherit; font-family:inherit; color:#7d7689; border-bottom:2px solid transparent; margin-bottom:-1px; cursor:pointer; display:inline-flex; gap:6px; align-items:center; white-space:nowrap; }
+    .rx-tab i { font-size:12px; }
+    .rx-tab:hover { color:var(--ink); }
+    .rx-tab.on { color:var(--pri); border-bottom-color:var(--pri); }
+    .rx-tab .n { font-size:10.5px; font-weight:700; background:#f3eef7; color:var(--pri); border-radius:99px; padding:1px 7px; }
+    .rx-tab .dotp { width:7px; height:7px; border-radius:50%; background:#f59e0b; box-shadow:0 0 0 3px #fef3c7; }
+    .rx-help { font-size:12px; color:var(--mut); margin:0 0 10px; }
+    .rx-datos .dgrid { margin-top:2px; }
     .rx-mb, .acsmd2 .mb { scrollbar-width:thin; scrollbar-color:#d9d2e3 transparent; }
     .rx-mb::-webkit-scrollbar { width:10px; }
     .rx-mb::-webkit-scrollbar-track { background:transparent; margin:6px 0; }
@@ -727,6 +997,96 @@ import { NocNotify } from '../services/noc-notify';
     .net-meta { display:flex; gap:12px; flex-wrap:wrap; font-size:12px; color:var(--mut); }
     .net-meta b { color:var(--ink); }
     .net-meta em { font-style:normal; font-size:10.5px; color:var(--mut); margin-left:4px; }
+    .adm { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:10px 12px; border:1px solid var(--line); border-radius:12px; margin:-6px 0 18px; font-size:12.5px; background:#fcfbfd; }
+    .adm-l { color:#4b4458; font-weight:600; margin-right:auto; display:inline-flex; gap:6px; align-items:center; }
+    .adm .kb { width:24px; height:24px; border-radius:6px; border:1px solid var(--line); background:#fff; color:#6b6577; cursor:pointer; display:grid; place-items:center; }
+    .adm .kb i { font-size:11px; }
+    .tb.sm { height:28px; padding:0 10px; font-size:12px; }
+    .net-ch.net-na { color:#9a6700; font-size:11.5px; cursor:help; }
+    .dx-hint { color:var(--mut); font-size:13px; cursor:help; margin-right:auto; }
+    .dx-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+    .dx-wide { grid-column:1 / -1; }
+    @media (max-width:640px) { .dx-grid { grid-template-columns:1fr; } }
+    .dx-card { border:1px solid var(--line); border-radius:14px; padding:14px; background:#fff; display:flex; flex-direction:column; gap:10px; min-width:0; }
+    .dx-top { display:flex; align-items:center; gap:10px; }
+    .dx-ic { width:32px; height:32px; border-radius:10px; background:#f6e9f3; color:var(--pri); display:grid; place-items:center; flex:none; }
+    .dx-ic i { font-size:14px; }
+    .dx-tt { display:flex; flex-direction:column; min-width:0; margin-right:auto; }
+    .dx-tt b { font-size:13px; color:var(--ink); }
+    .dx-tt span { font-size:11.5px; color:var(--mut); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .dx-go { height:28px; padding:0 12px; border-radius:8px; border:1px solid var(--line); background:#fff; color:var(--pri); font:600 12px inherit; font-family:inherit; cursor:pointer; flex:none; }
+    .dx-go:hover:not(:disabled) { background:#faf5f9; border-color:#e7d3e2; }
+    .dx-go:disabled { opacity:.45; cursor:not-allowed; }
+    .dx-speed { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .dx-sp { border:1px solid var(--line); border-radius:12px; padding:12px; background:#fcfbfd; display:flex; flex-direction:column; gap:6px; min-height:96px; }
+    .dx-sp-h { display:flex; align-items:center; justify-content:space-between; font-size:12px; font-weight:700; color:#5b5568; }
+    .dx-sp-h i { font-size:11px; color:var(--pri); margin-right:3px; }
+    .dx-row { display:flex; align-items:center; gap:10px; }
+    .dx-num { font-size:28px; font-weight:800; color:var(--ink); line-height:1; letter-spacing:-.5px; font-variant-numeric:tabular-nums; }
+    .dx-num small { font-size:12px; font-weight:600; color:var(--mut); margin-left:4px; letter-spacing:0; }
+    .dx-meta { font-size:11.5px; color:var(--mut); }
+    .dx-empty { font-size:12.5px; color:#b3adbd; padding:6px 0; }
+    .dx-run { font-size:12.5px; color:#8a6d00; display:flex; align-items:center; gap:6px; padding:6px 0; }
+    .dx-err { font-size:12px; color:#9a3412; background:#fff7ed; border:1px solid #fde4cc; border-radius:9px; padding:8px 10px; display:flex; gap:7px; align-items:flex-start; line-height:1.4; }
+    .dx-err i { margin-top:2px; font-size:12px; }
+    .dx-pill { font-size:11px; font-weight:700; padding:2px 9px; border-radius:999px; }
+    .dx-pill.ok { background:#dcfce7; color:#15803d; } .dx-pill.med { background:#fef3c7; color:#92400e; } .dx-pill.bad { background:#fee2e2; color:#b91c1c; }
+    .dx-kv { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:12px; color:var(--mut); align-items:center; }
+    .dx-kv b { color:var(--ink); font-weight:700; }
+    .dx-kv b.dx-bad { color:#b91c1c; }
+    .dx-hops { list-style:none; margin:0; padding:0; max-height:170px; overflow:auto; display:flex; flex-direction:column; gap:3px; }
+    .dx-hops li { display:flex; align-items:center; gap:8px; font-size:12px; }
+    .dx-hops em { margin-left:auto; font-style:normal; color:var(--mut); font-variant-numeric:tabular-nums; }
+    .dx-hn { width:18px; height:18px; border-radius:6px; background:#f3eff7; color:#6b6577; font-size:10.5px; font-weight:700; display:grid; place-items:center; flex:none; }
+    .dx-tbl { border:1px solid var(--line); border-radius:10px; max-height:220px; overflow:auto; }
+    .dx-th, .dx-tr { display:grid; grid-template-columns:minmax(0,1fr) 56px 150px; gap:10px; align-items:center; padding:6px 10px; font-size:12px; }
+    .dx-th { position:sticky; top:0; background:#faf8fc; color:var(--mut); font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.3px; border-bottom:1px solid var(--line); }
+    .dx-tr + .dx-tr { border-top:1px solid #f4f1f7; }
+    .dx-ssid { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--ink); }
+    .dx-sig { display:flex; align-items:center; gap:8px; }
+    .dx-sig i { display:block; height:6px; border-radius:99px; background:#cbd5e1; min-width:4px; max-width:70px; flex:none; }
+    .dx-sig i.ok { background:#22c55e; } .dx-sig i.med { background:#f59e0b; } .dx-sig i.bad { background:#ef4444; }
+    .dx-sig em { font-style:normal; color:var(--mut); font-size:11px; font-variant-numeric:tabular-nums; }
+    .dx-dest { display:flex; align-items:center; gap:6px; font-size:11.5px; color:var(--mut); }
+    .dg-host { width:120px; height:26px; border:1px solid var(--line); border-radius:7px; padding:0 8px; font:12px ui-monospace,Consolas,monospace; margin-left:4px; }
+    .dg-acts { display:flex; flex-wrap:wrap; gap:6px; }
+    .dg-acts .tb:disabled { opacity:.5; cursor:not-allowed; }
+    .dg-res { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; margin-top:10px; }
+    .dg-card { border:1px solid var(--line); border-radius:12px; padding:12px; background:#fff; display:flex; flex-direction:column; gap:4px; }
+    .dg-card.err { border-color:#fecaca; background:#fef2f2; }
+    .dg-h { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:12.5px; }
+    .dg-run { font-size:11.5px; color:#b45309; display:inline-flex; gap:5px; align-items:center; }
+    .dg-big { font-size:24px; font-weight:800; color:var(--ink); line-height:1.1; }
+    .dg-big small { font-size:12px; color:var(--mut); font-weight:600; }
+    .dg-s { font-size:11.5px; color:var(--mut); }
+    .dg-e { font-size:12px; color:#b42318; }
+    .dg-hops { margin:4px 0 0; padding-left:18px; font-size:11.5px; max-height:160px; overflow:auto; }
+    .dg-hops em { font-style:normal; color:var(--mut); margin-left:4px; }
+    .dg-nb { display:flex; flex-wrap:wrap; gap:4px; max-height:140px; overflow:auto; }
+    .dg-nb span { font-size:11px; background:#f6f3f9; border-radius:999px; padding:2px 8px; }
+    .dg-nb em { font-style:normal; color:var(--mut); }
+    .net-key { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--mut); }
+    .net-key b { color:var(--ink); font-size:12.5px; letter-spacing:.02em; }
+    .net-key .kb { width:24px; height:24px; border-radius:6px; border:1px solid var(--line); background:#fff; color:#6b6577; cursor:pointer; display:grid; place-items:center; }
+    .net-key .kb:hover { border-color:var(--pri); color:var(--pri); }
+    .net-key .kb i { font-size:11px; }
+    .unif { display:inline-flex; align-items:center; gap:7px; font-size:12px; font-weight:600; color:#4b4458; cursor:pointer; margin-left:auto; }
+    .unif input { display:none; }
+    .unif i { position:relative; width:30px; height:17px; border-radius:999px; background:#d9d3e1; transition:background .15s; }
+    .unif i::after { content:''; position:absolute; top:2px; left:2px; width:13px; height:13px; border-radius:50%; background:#fff; transition:transform .15s; }
+    .unif input:checked + i { background:var(--pri); }
+    .unif input:checked + i::after { transform:translateX(13px); }
+    .ah { font-size:11.5px; color:#9a3412; background:#fff7ed; border-radius:6px; padding:4px 8px; margin-top:4px; }
+    .errtxt { color:#b42318 !important; }
+    .reglas { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+    .reglas span { display:inline-flex; align-items:center; gap:5px; font-size:11.5px; font-weight:600; color:#8a8296; background:#f6f3f9; border-radius:999px; padding:3px 9px; }
+    .reglas span i { font-size:9px; }
+    .reglas span.ok { color:#16794a; background:#ecfdf3; }
+    .webok { display:flex; gap:10px; padding:12px; border-radius:10px; background:#f0fdf4; border:1px solid #bbf7d0; }
+    .webok > i { color:#16a34a; font-size:16px; margin-top:2px; }
+    .webok div { display:flex; flex-direction:column; gap:3px; font-size:12.5px; min-width:0; }
+    .webok span { color:var(--mut); font-size:12px; }
+    .webok a { color:var(--pri); font-weight:600; word-break:break-all; }
     .net-acts { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; margin-top:4px; padding-top:10px; border-top:1px dashed var(--line); }
     .net-acts button { display:inline-flex; align-items:center; justify-content:center; gap:5px; height:32px; padding:0 4px; white-space:nowrap; overflow:hidden; border-radius:7px; border:1px solid var(--line); background:#fff; font:600 12px inherit; font-family:inherit; color:#4b4458; cursor:pointer; }
     .net-acts button:hover { border-color:var(--pri); color:var(--pri); }
@@ -841,6 +1201,10 @@ export class AcsConfig implements OnInit, OnDestroy {
   tareas = signal<any[]>([]);
   hosts = signal<any[]>([]);
   hostsOpen = signal(false);
+  /** Pestana abierta en la ficha del router: todo en su lugar, sin bajar con scroll. */
+  rxTab = signal<'wifi' | 'equipos' | 'diag' | 'seguridad' | 'actividad' | 'datos'>('wifi');
+  /** Ordenes que todavia no termino el router (para el numerito de Actividad). */
+  pendientes(): number { return this.tareas().filter((t: any) => t?.status === 'PENDING' || t?.status === 'SENT').length; }
   masOpen = signal(false);
   /** Si al abrir la ficha el router no vino al instante: por que y cuando llega (aviso dentro de la ficha). */
   vivoAviso = signal<string | null>(null);
@@ -869,7 +1233,163 @@ export class AcsConfig implements OnInit, OnDestroy {
     if (/ethernet/i.test(s)) return 'Cable';
     return s;
   }
-  wifiEdit = signal<'nombre' | 'clave' | 'canal' | 'contrato' | 'reiniciar' | 'radio' | null>(null);
+  wifiEdit = signal<'nombre' | 'clave' | 'canal' | 'contrato' | 'reiniciar' | 'radio' | 'web' | null>(null);
+  unif = signal<any | null>(null);
+  diagHost = '';
+  diag = signal<Record<string, any>>({});
+  readonly diagTipos = [
+    { k: 'ping', t: 'Ping', i: 'pi-chart-line', ayuda: 'El router hace 10 pings al destino' },
+    { k: 'traza', t: 'Traceroute', i: 'pi-share-alt', ayuda: 'Por dónde pasa el tráfico del router hasta el destino' },
+    { k: 'bajada', t: 'Velocidad bajada', i: 'pi-download', ayuda: 'El router baja un archivo del servidor del NOC' },
+    { k: 'subida', t: 'Velocidad subida', i: 'pi-upload', ayuda: 'El router sube un archivo al servidor del NOC' },
+    { k: 'vecinos', t: 'Redes vecinas', i: 'pi-wifi', ayuda: 'Las redes WiFi que el router ve alrededor y en qué canal' },
+  ];
+  diagLista(): any[] {
+    const d = this.diag();
+    return this.diagTipos.map((x) => x.k).filter((k) => d[k]).map((k) => {
+      const e = d[k]; let res: any = null;
+      try { res = typeof e.resultado === 'string' ? JSON.parse(e.resultado) : e.resultado; } catch { res = null; }
+      return { tipo: k, estado: e.estado, error: e.error, fecha: e.fecha, res };
+    });
+  }
+  /** tipo -> {estado, error, fecha, res} para pintar cada tarjeta en su lugar. */
+  /** El router acepta canal/ancho/potencia por TR-069 pero no los aplica (ej. TP-Link EC225). */
+  radioNA(d: any): boolean { return (this.redes(d) || []).some((b: any) => b?.radioNoAplica); }
+  diagMap(): Record<string, any> {
+    const m: Record<string, any> = {};
+    for (const r of this.diagLista()) m[r.tipo] = r;
+    return m;
+  }
+  /** El error del router en palabras. El texto tecnico queda en el tooltip. */
+  diagErrorTxt(e: string | null | undefined): string {
+    const t = String(e || '');
+    if (/9006|Invalid parameter type/i.test(t)) return 'El router no aceptó los datos de la prueba. Actualiza el NOC y vuelve a probar.';
+    if (/9005|Invalid parameter name/i.test(t)) return 'Este router no tiene esta prueba.';
+    if (/9001|Request denied/i.test(t)) return 'El router rechazó la prueba.';
+    if (/CannotResolveHostName/i.test(t)) return 'El router no encontró el destino. Revisa el nombre o usa una IP.';
+    if (/NoRouteToHost|MaxHopCountExceeded/i.test(t)) return 'No hay camino hasta el destino.';
+    if (/Timeout|no termin/i.test(t)) return 'El router no terminó la prueba a tiempo. Vuelve a intentar.';
+    if (/InitConnectionFailed|NoResponse|TransferFailed/i.test(t)) return 'El router no pudo conectarse al servidor del NOC.';
+    return t.replace(/\[\d+\]\s*/g, '').trim() || 'El router no pudo hacer la prueba.';
+  }
+  calidadPing(ms: any): { t: string; c: string } {
+    const v = Number(ms);
+    if (!isFinite(v) || ms == null) return { t: 'Sin dato', c: '' };
+    if (v < 40) return { t: 'Excelente', c: 'ok' };
+    if (v < 90) return { t: 'Buena', c: 'ok' };
+    if (v < 160) return { t: 'Regular', c: 'med' };
+    return { t: 'Lenta', c: 'bad' };
+  }
+  perdida(x: any): number {
+    const ok = Number(x?.ok) || 0, f = Number(x?.fallidos) || 0;
+    return ok + f > 0 ? Math.round((f * 100) / (ok + f)) : 0;
+  }
+  redesOrden(r: any[]): any[] {
+    return [...(r || [])].sort((a, b) => (Number(b?.senal) || -200) - (Number(a?.senal) || -200));
+  }
+  canalesTop(r: any[]): { canal: string; n: number }[] {
+    const c = new Map<string, number>();
+    for (const n of r || []) if (n?.canal) c.set(String(n.canal), (c.get(String(n.canal)) || 0) + 1);
+    return [...c.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([canal, n]) => ({ canal, n }));
+  }
+  senalPct(dbm: any): number {
+    const v = Number(dbm);
+    if (!isFinite(v) || dbm == null) return 5;
+    return Math.max(5, Math.min(100, Math.round(((v + 95) / 60) * 100)));
+  }
+  senalCls(dbm: any): string {
+    const v = Number(dbm);
+    return !isFinite(v) ? '' : v >= -60 ? 'ok' : v >= -75 ? 'med' : 'bad';
+  }
+  diagCorriendo(): boolean { return Object.values(this.diag()).some((e: any) => e?.estado === 'corriendo'); }
+  diagNombre(k: string): string { return this.diagTipos.find((x) => x.k === k)?.t || k; }
+  ponerClaveAdmin(d: any) {
+    if (!d?.contrato) return;
+    this.api.acsClaveAdmin(d.contrato).subscribe({
+      next: () => { this.ocultarClave('ADMIN'); this.notify.ok('Clave de administración encolada: cuando el router la confirme, sale aquí.'); this.loadTareas(d.contrato); },
+      error: (e: any) => this.notify.error(e?.message || 'No se pudo poner la clave de administración.'),
+    });
+  }
+  loadDiag(contrato: string) { this.api.acsDiagEstado(contrato).subscribe({ next: (r) => this.diag.set(r || {}), error: () => {} }); }
+  lanzarDiag(d: any, tipo: string) {
+    if (!d?.contrato) return;
+    const host = (tipo === 'ping' || tipo === 'traza') ? (this.diagHost.trim() || undefined) : undefined;
+    this.api.acsDiag(d.contrato, tipo, host).subscribe({
+      next: () => { this.diag.set({ ...this.diag(), [tipo]: { estado: 'corriendo' } }); this.notify.ok(this.diagNombre(tipo) + ': el router la corre y en unos segundos sale el resultado.'); this.loadTareas(d.contrato); },
+      error: (e: any) => this.notify.error(e?.message || 'No se pudo lanzar la prueba.'),
+    });
+  }
+  unifEnviando = signal(false);
+  claveVis = signal<Record<string, string>>({});
+  claveCargando = signal(false);
+  webPuerto = 80;
+  webRes = signal<any | null>(null);
+  webAbriendo = signal(false);
+
+  /** null si la clave sirve; si no, el motivo. Igual que valida el NOC. */
+  claveInvalida(v: string, d?: any): string | null {
+    if (v.length < 8) return 'Mínimo 8 caracteres.';
+    if (v.length > 63) return 'Máximo 63 caracteres.';
+    if (!/^[\x21-\x7E][\x20-\x7E]*[\x21-\x7E]$/.test(v)) return 'Tiene ñ, tildes u otro carácter que el router no acepta, o un espacio al inicio/final.';
+    if (this.esHuawei(d) && !(this.tiene(v, 'may') && this.tiene(v, 'min') && this.tiene(v, 'num') && this.tiene(v, 'sim')))
+      return 'Huawei pide al menos una MAYÚSCULA, una minúscula, un número y un símbolo.';
+    return null;
+  }
+  esHuawei(d: any): boolean { return String(d?.manufacturer || '').toLowerCase().includes('huawei'); }
+  tiene(v: string, t: 'may' | 'min' | 'num' | 'sim'): boolean {
+    const x = v || '';
+    return t === 'may' ? /[A-Z]/.test(x) : t === 'min' ? /[a-z]/.test(x) : t === 'num' ? /[0-9]/.test(x) : /[^A-Za-z0-9]/.test(x);
+  }
+
+  verClave(d: any, banda: string, intento = 0) {
+    if (!d?.contrato) return;
+    this.claveCargando.set(true);
+    this.api.acsWifiClaveVer(d.contrato).subscribe({
+      next: (r: any) => {
+        this.claveCargando.set(false);
+        // Si la banda pedida no esta, sirve la de la otra banda (suele ser la misma clave).
+        // La de administracion NUNCA se usa como clave WiFi, ni al reves.
+        const wifi = Object.keys(r || {}).filter((k) => k !== 'ADMIN' && !k.startsWith('_'));
+        const c = banda === 'ADMIN' ? r?.ADMIN?.clave : (r?.[banda]?.clave || (wifi.length ? r[wifi[0]]?.clave : null));
+        if (!c) {
+          if (banda === 'ADMIN') { this.notify.error('Todavía no se puso una clave de administración desde el NOC. Usa "Poner nueva".'); return; }
+          if (r?._estado?.leyendo && intento < 2) {
+            // Le pedimos al router que mande su WiFi completo; si entrega la clave, queda guardada.
+            if (intento === 0) this.notify.ok('Le estoy pidiendo la clave al router. Espera unos segundos…', 'Leyendo el router');
+            setTimeout(() => this.verClave(d, banda, intento + 1), 20000);
+            return;
+          }
+          this.notify.error('Este router no entrega la clave por TR-069 (muchos TP-Link la ocultan). '
+            + 'Cámbiala desde aquí con "Clave" y queda guardada para verla siempre, o entra por "Más → Abrir web del router".',
+            'El router no muestra la clave');
+          return;
+        }
+        if (intento > 0) this.notify.close();
+        this.claveVis.set({ ...this.claveVis(), [banda]: c });
+      },
+      error: (e: any) => { this.claveCargando.set(false); this.notify.error(e?.message || 'No se pudo leer la clave.'); },
+    });
+  }
+  ocultarClave(banda: string) { const v = { ...this.claveVis() }; delete v[banda]; this.claveVis.set(v); }
+
+  loadUnificar(contrato: string) { this.api.acsWifiUnificar(contrato).subscribe({ next: (r) => this.unif.set(r), error: () => this.unif.set(null) }); }
+  cambiarUnificar(d: any, activo: boolean) {
+    if (!d?.contrato) return;
+    this.unifEnviando.set(true);
+    this.api.acsWifiUnificarSet(d.contrato, activo).subscribe({
+      next: () => { this.unifEnviando.set(false); this.unif.set({ ...(this.unif() || {}), activo }); this.notify.ok(activo ? 'Unificar redes encolado.' : 'Separar redes encolado.'); this.loadTareas(d.contrato); },
+      error: (e: any) => { this.unifEnviando.set(false); this.notify.error(e?.message || 'No se pudo encolar.'); this.loadUnificar(d.contrato); },
+    });
+  }
+
+  abrirWeb(d: any) {
+    if (!d?.contrato) return;
+    this.webAbriendo.set(true);
+    this.api.acsAbrirWeb(d.contrato, this.webPuerto).subscribe({
+      next: (r: any) => { this.webAbriendo.set(false); this.webRes.set(r); if (r?.url) window.open(r.url, '_blank', 'noopener'); },
+      error: (e: any) => { this.webAbriendo.set(false); this.notify.error(e?.message || 'No se pudo abrir la web del router.'); },
+    });
+  }
   radioB: any = null; radioAncho: string | null = null; radioPot: string | null = null;
   abrirRadio(b: any) { this.radioB = b; this.radioAncho = b.ancho || null; this.radioPot = b.potencia || null; this.wifiEdit.set('radio'); }
   guardarRadio(d: any) {
@@ -944,7 +1464,13 @@ export class AcsConfig implements OnInit, OnDestroy {
     if (d?.hostsAt) return 'No hay equipos conectados en este momento (leído ' + this.rel(d.hostsAt) + ').';
     return 'Todavía no se leyeron los conectados de este router.';
   }
-  loadBandas(contrato: string) { this.api.acsWifiBandas(contrato).subscribe({ next: (r) => this.bandas.set(r || []), error: () => this.bandas.set([]) }); }
+  loadBandas(contrato: string) {
+    this.api.acsWifiBandas(contrato).subscribe({ next: (r) => this.bandas.set(r || []), error: () => this.bandas.set([]) });
+    this.api.acsPuertos(contrato).subscribe({ next: (r) => this.puertos.set(r || null), error: () => this.puertos.set(null) });
+  }
+  /** WAN, internet y LAN con cable (cabecera de la ficha del router). */
+  puertos = signal<any | null>(null);
+  velTxt(mbps: any): string { const n = Number(mbps); return !n ? '' : n >= 1000 ? (n / 1000) + ' Gbps' : n + ' Mbps'; }
   canales24 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
   canales5 = [36, 40, 44, 48, 52, 56, 60, 64, 100, 104, 108, 112, 116, 120, 124, 128, 132, 136, 140, 149, 153, 157, 161, 165];
   private openSet = new Set<number>();
@@ -960,7 +1486,7 @@ export class AcsConfig implements OnInit, OnDestroy {
   private tick() {
     if (typeof document !== 'undefined' && document.hidden) return;
     const d = this.selDevice();
-    if (d && d.contrato) { this.loadTareas(d.contrato); this.loadBandas(d.contrato); if (this.hostsOpen()) this.loadHosts(d.contrato); }
+    if (d && d.contrato) { this.loadTareas(d.contrato); this.loadBandas(d.contrato); if (this.hostsOpen()) this.loadHosts(d.contrato); if (this.diagCorriendo()) this.loadDiag(d.contrato); }
     if (++this.vueltas % 4 === 0) this.loadDevices();
   }
   loadTareas(contrato: string) { this.api.acsTareas(contrato).subscribe({ next: (t) => this.tareas.set(t || []), error: () => {} }); }
@@ -1129,7 +1655,7 @@ export class AcsConfig implements OnInit, OnDestroy {
     });
   }
   optimizar(d: any) { this.api.acsWifiOptimizar(d.contrato).subscribe({ next: () => { this.notify.ok('Optimización WiFi encolada: canal automático + potencia máxima.'); if (d.contrato) this.loadTareas(d.contrato); }, error: (e: any) => this.notify.error(e?.message || 'No se pudo encolar.') }); }
-  taskName(t: any): string { const m: any = { SET_WIFI_RADIO:'Ancho y potencia WiFi', DISCOVER_DHCP:'Buscar lista de equipos (DHCP)', REBOOT:'Reiniciar', GET_PARAMETERS:'Refrescar', SET_WIFI_NAME:'Cambiar nombre WiFi', SET_WIFI_PASSWORD:'Cambiar clave WiFi', PUSH_MGMT:'Empujar config', OPTIMIZE_WIFI:'Optimizar WiFi', GET_HOSTS:'Leer conectados', DISCOVER:'Explorar parámetros', SET_WIFI_CHANNEL:'Cambiar canal WiFi', GET_SUPPORT:'Leer ficha del router', SET_CONNREQ:'Clave de contacto del NOC', SET_INFORM:'Reporte cada 5 min' }; return m[t?.taskType] || t?.taskType || '—'; }
+  taskName(t: any): string { const m: any = { SET_WIFI_RADIO:'Ancho y potencia WiFi', DISCOVER_DHCP:'Buscar lista de equipos (DHCP)', REBOOT:'Reiniciar', GET_PARAMETERS:'Refrescar', SET_WIFI_NAME:'Cambiar nombre WiFi', SET_WIFI_PASSWORD:'Cambiar clave WiFi', PUSH_MGMT:'Empujar config', OPTIMIZE_WIFI:'Optimizar WiFi', GET_HOSTS:'Leer conectados', DISCOVER:'Explorar parámetros', SET_WIFI_CHANNEL:'Cambiar canal WiFi', GET_SUPPORT:'Leer ficha del router', SET_CONNREQ:'Clave de contacto del NOC', SET_INFORM:'Reporte cada 5 min', SET_WIFI_UNIFICAR:'Unificar / separar redes WiFi', SET_DIAG:'Lanzar prueba en el router', GET_DIAG:'Leer resultado de la prueba', SET_ADMIN_PASS:'Clave de administración' }; return m[t?.taskType] || t?.taskType || '—'; }
   taskLabel(s: any): string { const m: any = { PENDING:'pendiente', SENT:'enviado', DONE:'hecho', ERROR:'error', EXPIRED:'expirado' }; return m[String(s||'').toUpperCase()] || String(s||'—').toLowerCase(); }
   taskCls(s: any): string { const v = String(s||'').toUpperCase(); const k = v==='DONE'?'ok':v==='ERROR'?'err':v==='SENT'?'snt':v==='EXPIRED'?'exp':'pend'; return 'tst ' + k; }
   wifiNom(d: any) { const v = this.wifiNombre.trim(); if (!v) return; this.api.acsWifiNombre(d.contrato, v, this.editBanda || undefined).subscribe({ next: () => { this.notify.ok('Cambio de nombre WiFi encolado.'); this.wifiEdit.set(null); this.loadDevices(); if (d.contrato) this.loadTareas(d.contrato); }, error: (e: any) => this.notify.error(e?.message || 'No se pudo encolar.') }); }
@@ -1141,17 +1667,19 @@ export class AcsConfig implements OnInit, OnDestroy {
       error: (e: any) => this.notify.error(e?.message || 'No se pudo encolar.') });
   }
 
-  wifiPass(d: any) { const v = this.wifiClave.trim(); if (v.length < 8) { this.notify.error('La clave WiFi debe tener al menos 8 caracteres.'); return; } this.api.acsWifiClave(d.contrato, v, this.editBanda || undefined).subscribe({ next: () => { this.notify.ok('Cambio de clave WiFi encolado.'); this.wifiClave = ''; this.wifiEdit.set(null); this.loadDevices(); if (d.contrato) this.loadTareas(d.contrato); }, error: (e: any) => this.notify.error(e?.message || 'No se pudo encolar.') }); }
+  wifiPass(d: any) { const v = this.wifiClave; const mal = this.claveInvalida(v, d); if (mal) { this.notify.error(mal); return; } this.ocultarClave(this.editBanda || ''); this.claveVis.set({}); this.api.acsWifiClave(d.contrato, v, this.editBanda || undefined).subscribe({ next: () => { this.notify.ok('Cambio de clave WiFi encolado.'); this.wifiClave = ''; this.wifiEdit.set(null); this.loadDevices(); if (d.contrato) this.loadTareas(d.contrato); }, error: (e: any) => this.notify.error(e?.message || 'No se pudo encolar.') }); }
 
   // --- modal ---
   openModal(d: any) {
     this.vivoAviso.set(null);
-    this.bandas.set([]); if (d.contrato) this.loadBandas(d.contrato);
+    this.bandas.set([]); this.puertos.set(null); if (d.contrato) this.loadBandas(d.contrato);
+    this.unif.set(null); this.claveVis.set({}); this.webRes.set(null); if (d.contrato) this.loadUnificar(d.contrato);
+    this.diag.set({}); if (d.contrato) this.loadDiag(d.contrato);
     // Abrir la ficha = leer el router en vivo (ficha completa + conectados) y llamarlo ya.
     if (d.contrato) this.api.acsEnVivo(d.contrato).subscribe({
       next: (r: any) => { this.vivoAviso.set(r && r.contacted === false ? (r.mensaje || 'Los datos llegan en su próximo reporte.') : null); this.loadTareas(d.contrato); },
       error: () => {},
-    }); this.sel.set(d.id); this.wifiNombre = d.ssid || ''; this.wifiClave = ''; this.tareas.set([]); this.hosts.set([]); this.hostsOpen.set(true); this.masOpen.set(false); this.verTodo.set(false); this.wifiEdit.set(null); if (d.contrato) { this.loadTareas(d.contrato); this.loadHosts(d.contrato); } }
+    }); this.sel.set(d.id); this.wifiNombre = d.ssid || ''; this.wifiClave = ''; this.tareas.set([]); this.hosts.set([]); this.hostsOpen.set(true); this.masOpen.set(false); this.verTodo.set(false); this.wifiEdit.set(null); this.rxTab.set('wifi'); if (d.contrato) { this.loadTareas(d.contrato); this.loadHosts(d.contrato); } }
   closeModal() { this.sel.set(null); }
   selDevice(): any { const id = this.sel(); if (id == null) return null; return this.devices().find((d) => d.id === id) || null; }
 

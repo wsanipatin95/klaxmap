@@ -18,6 +18,7 @@ import type {
   MapaGeomTipo,
   MapaMaterialesCaja,
   MapaNapClientes,
+  MapaMovimientoCaja,
 } from '../../data-access/mapa.models';
 
 import { MapaLayoutComponent } from '../../components/mapa-layout/mapa-layout.component';
@@ -135,6 +136,15 @@ export class MapaHomeComponent {
   readonly sopData = signal<MapaNapClientes | null>(null);
   readonly sopLoading = signal(false);
   readonly sopError = signal<string | null>(null);
+  readonly sopSplitterSaving = signal(false);
+  /** Lo que hicieron los tecnicos en la NAP abierta (para la pestana Historial). */
+  readonly movData = signal<MapaMovimientoCaja[]>([]);
+  readonly movElementoId = signal<number | null>(null);
+  readonly movimientosPanel = computed(() => {
+    const el = this.selectedElemento();
+    if (!el || this.movElementoId() !== el.idGeoElemento) return [];
+    return this.movData();
+  });
   /** De que elemento son los datos que tenemos cargados (para no mostrar los de otra NAP). */
   readonly sopElementoId = signal<number | null>(null);
   readonly selectedEsNap = computed(() => this.esNapElemento(this.selectedElemento()));
@@ -820,6 +830,18 @@ export class MapaHomeComponent {
     });
   }
 
+  /** Lo que hicieron los tecnicos en la NAP: se mezcla con la auditoria en Historial. */
+  cargarMovimientosPanel(item: MapaElemento) {
+    if (!item) return;
+    const id = item.idGeoElemento;
+    this.movElementoId.set(id);
+    this.movData.set([]);
+    this.elementosRepo.movimientosCaja(id).subscribe({
+      next: (rows) => { if (this.movElementoId() === id) this.movData.set(rows ?? []); },
+      error: () => { /* el historial del mapa se sigue viendo igual */ },
+    });
+  }
+
   /** Carga (o recarga) el material para la pestana Materiales. */
   cargarMaterialesPanel(item: MapaElemento) {
     if (!item) return;
@@ -853,6 +875,30 @@ export class MapaHomeComponent {
       error: (err) => {
         this.napSaving.set(false);
         this.napError.set(err?.message || 'No se pudo cambiar el splitter de la NAP');
+      },
+    });
+  }
+
+  /** Cambia el splitter desde la pestana Clientes del elemento abierto. */
+  cambiarSplitterPanel(valor: string) {
+    const el = this.selectedElemento();
+    if (!el || this.sopSplitterSaving()) return;
+    const atributos = { ...(el.atributos ?? {}), splitter: valor };
+    this.sopSplitterSaving.set(true);
+    this.elementosRepo.editar({ id: el.idGeoElemento, cambios: { atributos } }).subscribe({
+      next: (resp) => {
+        const nuevo = resp.data ?? { ...el, atributos };
+        this.sopSplitterSaving.set(false);
+        // El formulario de Informacion guarda `atributos` completos: tiene que ver el splitter
+        // nuevo, o al guardar otra cosa lo devolveria al valor viejo.
+        this.propertiesRequestedTab.set('soporte');
+        this.selection.setElemento(nuevo);
+        this.cargarSoportePanel(nuevo);
+        this.showSuccess('Splitter cambiado', `"${nuevo.nombre}" ahora es ${valor}.`);
+      },
+      error: (err) => {
+        this.sopSplitterSaving.set(false);
+        this.sopError.set(err?.message || 'No se pudo cambiar el splitter de la NAP');
       },
     });
   }

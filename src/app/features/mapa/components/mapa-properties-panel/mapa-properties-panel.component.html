@@ -113,6 +113,7 @@
                 [idRegistro]="elemento.idGeoElemento"
                 [refreshKey]="auditRefreshKey()"
                 [compact]="true"
+                [extras]="esNap ? movimientos : []"
                 titulo="Historial del elemento"
                 subtitulo="Mira qué cambió, quién lo hizo y cómo quedó"
               />
@@ -122,9 +123,21 @@
               <!-- Los clientes solo cuelgan de las NAP; en el resto no aplica. -->
               <ng-container *ngIf="esNap; else soporteNoAplica">
                 <div class="sop-head" *ngIf="soporte as s">
-                  <div class="sop-chip" [title]="'Tipo de splitter de esta NAP'">
+                  <div class="sop-chip sop-split" title="Tipo de splitter de esta NAP. Cambia cuántos puertos tiene.">
                     <span class="sop-k">Splitter</span>
-                    <b>{{ s.splitter || '—' }}</b>
+                    <ng-container *ngIf="puedeEditarSplitter; else splitSoloVer">
+                      <span class="sop-seg" [class.bloq]="!splitterEditable()">
+                        <button type="button" [class.on]="s.splitter === '1/8'" [disabled]="!splitterEditable()"
+                          (click)="elegirSplitter('1/8')">1/8</button>
+                        <button type="button" [class.on]="s.splitter === '1/16'" [disabled]="!splitterEditable()"
+                          (click)="elegirSplitter('1/16')">1/16</button>
+                      </span>
+                      <button type="button" class="sop-unlock" *ngIf="mostrarDesbloqueo()"
+                        title="El splitter ya está fijado. Desbloquea para corregirlo."
+                        (click)="splitterDesbloqueado.set(true)">Cambiar</button>
+                      <span class="sop-saving" *ngIf="splitterSaving">Guardando…</span>
+                    </ng-container>
+                    <ng-template #splitSoloVer><b>{{ s.splitter || '—' }}</b></ng-template>
                   </div>
                   <div class="sop-chip" [title]="'Puertos ocupados sobre el total'">
                     <span class="sop-k">Puertos</span>
@@ -133,6 +146,11 @@
                   <div class="sop-chip" [class.libre]="s.disponibles > 0" [title]="'Puertos libres'">
                     <span class="sop-k">Libres</span>
                     <b>{{ s.disponibles }}</b>
+                  </div>
+                  <div class="sop-chip saldo" *ngIf="s.liberables"
+                    title="Puertos con contratos saldados. Si la caja está llena, al asignar un cliente nuevo se libera uno de estos.">
+                    <span class="sop-k">Saldados</span>
+                    <b>{{ s.liberables }}</b>
                   </div>
                   <button
                     type="button"
@@ -147,15 +165,17 @@
 
                 <table class="sop-tab" *ngIf="!soporteLoading && soporte?.clientes?.length">
                   <thead>
-                    <tr><th>Pto</th><th>Cliente</th><th>Documento</th><th>Estado</th></tr>
+                    <tr><th>Pto</th><th>Contrato</th><th>Cliente</th><th>Documento</th><th>Estado</th></tr>
                   </thead>
                   <tbody>
                     <tr *ngFor="let c of soporte?.clientes">
                       <td class="pto">{{ c.puerto ?? '—' }}</td>
+                      <td class="con">{{ c.idContrato ?? '—' }}</td>
                       <td class="cli" [title]="c.cliente || ''">{{ c.cliente || '—' }}</td>
                       <td class="doc">{{ c.documento || '—' }}</td>
                       <td>
-                        <span class="est" [class.ok]="esEstadoActivo(c.estado)">{{ c.estado || '—' }}</span>
+                        <span class="est" [class.ok]="esEstadoActivo(c.estado)" [class.saldo]="c.saldado"
+                          [title]="c.saldado ? 'Contrato saldado: este puerto se puede reusar' : ''">{{ c.estado || '—' }}</span>
                       </td>
                     </tr>
                   </tbody>
@@ -164,6 +184,28 @@
                 <div class="sop-msg" *ngIf="!soporteLoading && !soporteError && !soporte?.clientes?.length">
                   Esta NAP todavía no tiene clientes asignados.
                 </div>
+
+                <!-- Historial: los que estuvieron en la caja y salieron. No se borra nada. -->
+                <ng-container *ngIf="!soporteLoading && soporte?.historial?.length">
+                  <button type="button" class="sop-hist-btn" (click)="verHistorial.set(!verHistorial())">
+                    {{ verHistorial() ? '▾' : '▸' }} Clientes anteriores ({{ soporte?.historial?.length }})
+                  </button>
+                  <table class="sop-tab sop-hist" *ngIf="verHistorial()">
+                    <thead>
+                      <tr><th>Pto</th><th>Contrato</th><th>Cliente</th><th>Estado</th><th>Estuvo</th><th>Salió por</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr *ngFor="let c of soporte?.historial">
+                        <td class="pto">{{ c.puerto ?? '—' }}</td>
+                        <td class="con">{{ c.idContrato ?? '—' }}</td>
+                        <td class="cli" [title]="(c.cliente || '') + (c.documento ? ' · ' + c.documento : '')">{{ c.cliente || '—' }}</td>
+                        <td><span class="est" [class.saldo]="c.saldado">{{ c.estado || '—' }}</span></td>
+                        <td class="doc">{{ c.desde || '?' }} – {{ c.hasta || '?' }}</td>
+                        <td class="doc">{{ motivoTxt(c.motivo) }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </ng-container>
               </ng-container>
 
               <ng-template #soporteNoAplica>

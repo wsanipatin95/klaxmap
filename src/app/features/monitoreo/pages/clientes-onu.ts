@@ -231,7 +231,10 @@ import { areaDs, stats, Stat } from '../shared/charts';
               <td class="mono" style="font-size:11.5px">{{ o.serial || '—' }}</td>
               <td>{{ o.distanceM != null ? o.distanceM + ' m' : '—' }}</td>
               <td [innerHTML]="stateBadge(o.phaseState)"></td>
-              <td>@if (onuRx(o); as rx) { <b [style.color]="rxColor(rx)">{{ rx.toFixed(2) }}</b> } @else { <span style="color:var(--muted)">—</span> }</td>
+              <td>@if (onuRx(o); as rx) {
+                <b [style.color]="rxViejo(o) ? '#9ca3af' : rxColor(rx)" [title]="rxTitulo(o)">{{ rx.toFixed(2) }}</b>
+                <span class="rxh" [class.old]="rxViejo(o)" [title]="rxTitulo(o)">{{ rxHora(o) }}</span>
+              } @else { <span style="color:var(--muted)">—</span> }</td>
             </tr>
           } @empty {
             <tr><td colspan="8" style="text-align:center;color:var(--muted);padding:30px">
@@ -253,7 +256,7 @@ import { areaDs, stats, Stat } from '../shared/charts';
           <div class="pb">
             <div class="meta onu-cards">
               <div class="m"><div class="k">Estado</div><div class="v" [innerHTML]="stateBadge(o.phaseState)"></div></div>
-              <div class="m"><div class="k">Señal RX (cliente)</div><div class="v" [style.color]="onuRx(o)!=null ? rxColor(onuRx(o)!) : ''">{{ onuRx(o)!=null ? onuRx(o)!.toFixed(2)+' dBm' : '—' }}</div></div>
+              <div class="m"><div class="k">Señal RX (cliente)</div><div class="v" [style.color]="onuRx(o)!=null ? (rxViejo(o) ? '#9ca3af' : rxColor(onuRx(o)!)) : ''" [title]="rxTitulo(o)">{{ onuRx(o)!=null ? onuRx(o)!.toFixed(2)+' dBm' : '—' }}@if (onuRx(o)!=null) { <span class="rxh" [class.old]="rxViejo(o)">{{ rxHora(o) }}</span> }</div></div>
               <div class="m"><div class="k">ONU TX</div><div class="v">{{ o.onuTxDbm!=null ? o.onuTxDbm.toFixed(2)+' dBm' : '—' }}</div></div>
               <div class="m"><div class="k">OLT RX</div><div class="v">{{ o.oltRxDbm!=null ? o.oltRxDbm.toFixed(2)+' dBm' : '—' }}</div></div>
               <div class="m"><div class="k">OLT TX</div><div class="v">{{ o.oltTxDbm!=null ? o.oltTxDbm.toFixed(2)+' dBm' : '—' }}</div></div>
@@ -412,6 +415,9 @@ import { areaDs, stats, Stat } from '../shared/charts';
     }
   `,
   styles: [`
+    .rxh { margin-left:6px; font-size:10.5px; font-weight:600; color:#64748b; background:#f1f5f9; border-radius:5px; padding:1px 5px; font-variant-numeric:tabular-nums; }
+    .rxh.old { color:#b45309; background:#fef3c7; }
+
     .onu-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 0; }
     .onu-cards .m { text-align: left; padding: 5px 9px; min-height: 0; }
     .onu-cards .m .k { font-size: 10.5px; margin-bottom: 1px; text-align: left; line-height: 1.1; }
@@ -1150,6 +1156,24 @@ export class ClientesOnu implements OnDestroy {
     return /suspend|retir|baja|corte|cortad|moroso|anulad|inactiv/.test(x);
   }
   /** Potencia RX solo si la ONU esta ONLINE (working). Offline/LOS = sin senal -> null (no mostrar potencia vieja). */
+  /** Hora en que se LEYO la potencia: hoy «14:32», otro día «07/12 14:32»; sin dato «sin hora». */
+  rxHora(o: any): string {
+    const t = o?.rxReadAt ? new Date(o.rxReadAt) : null;
+    if (!t || isNaN(t.getTime())) return 'sin hora';
+    const hh = t.toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit', hour12: false });
+    return t.toDateString() === new Date().toDateString() ? hh
+      : t.toLocaleDateString('es-EC', { day: '2-digit', month: '2-digit' }) + ' ' + hh;
+  }
+  /** Potencia de hace más de 2 h (o sin hora): se muestra en gris, no es la de ahora. */
+  rxViejo(o: any): boolean {
+    const t = o?.rxReadAt ? Date.parse(o.rxReadAt) : NaN;
+    return isNaN(t) || Date.now() - t > 2 * 3600_000;
+  }
+  rxTitulo(o: any): string {
+    return this.rxViejo(o)
+      ? 'Potencia VIEJA (' + this.rxHora(o) + '): la OLT no la entregó en las últimas lecturas. Use «Actualizar ahora» para leerla.'
+      : 'Potencia leída a las ' + this.rxHora(o);
+  }
   onuRx(o: any): number | null {
     if (o == null || o.onuRxDbm == null) return null;
     return (o.phaseState || '').toLowerCase() === 'working' ? o.onuRxDbm : null;

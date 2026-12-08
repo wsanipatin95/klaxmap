@@ -68,6 +68,11 @@ interface PuertoFila {
           <span><i class="pi pi-microchip"></i> {{ o.model || 'C300' }} · {{ familia() || '—' }}</span>
           <span [class.warn]="viejo(o.lastSnmpAt)"><i class="pi pi-clock"></i> Barrido {{ hace(o.lastSnmpAt) }}</span>
         </div>
+        <label class="oc-liv" [class.on]="o.snmpLiviano"
+               title="Para OLT que se saturan y pierden la gestión: estado y potencia cada 15 min, sin tráfico, consumo ni identidad, y si la OLT no contesta el NOC no la sigue consultando.">
+          <input type="checkbox" [checked]="!!o.snmpLiviano" [disabled]="livianoEnviando()" (change)="cambiarLiviano(o, $any($event.target).checked)">
+          <i></i> Modo liviano
+        </label>
         <button type="button" class="oc-btn ghost" (click)="recargar(true)" [disabled]="cargando()">
           <i class="pi pi-refresh" [class.oc-spin]="cargando()"></i> Leer ahora
         </button>
@@ -285,7 +290,7 @@ interface PuertoFila {
                   @for (l of logs(); track l.id) {
                     <tr (click)="logAbierto.set(logAbierto() === l.id ? null : l.id)">
                       <td class="mono">{{ fmt(l.created_at) }}</td>
-                      <td>{{ l.template_name }}</td>
+                      <td><span class="orig" [class]="'orig o-' + origen(l).k">{{ origen(l).t }}</span> {{ accionTxt(l) }}</td>
                       <td><span class="badge" [class.ok]="l.status==='ok'">{{ l.status === 'ok' ? 'OK' : 'Error' }}</span></td>
                       <td class="mut">{{ l.executed_by || '—' }}</td>
                     </tr>
@@ -379,6 +384,17 @@ interface PuertoFila {
   </div>
   `,
   styles: [`
+    .oc-liv { display:inline-flex; align-items:center; gap:7px; height:34px; padding:0 12px; border:1px solid #ece8f1; border-radius:10px; font-size:12.5px; font-weight:600; color:#4b4458; cursor:pointer; background:#fff; }
+    .oc-liv.on { border-color:#f59e0b; background:#fffbeb; color:#92400e; }
+    .oc-liv input { display:none; }
+    .oc-liv i { position:relative; width:30px; height:17px; border-radius:999px; background:#d9d3e1; transition:background .15s; }
+    .oc-liv i::after { content:''; position:absolute; top:2px; left:2px; width:13px; height:13px; border-radius:50%; background:#fff; transition:transform .15s; }
+    .oc-liv input:checked + i { background:#f59e0b; }
+    .oc-liv input:checked + i::after { transform:translateX(13px); }
+    .orig { display:inline-block; font-size:10.5px; font-weight:700; border-radius:999px; padding:1px 8px; margin-right:6px; vertical-align:1px; background:#f3f1f6; color:#6b6577; }
+    .orig.o-app { background:#eaf1ff; color:#1d4ed8; }
+    .orig.o-leg { background:#fff7ed; color:#c2410c; }
+    .orig.o-noc { background:#f6e9f3; color:#7c0061; }
     :host { display:block; }
     .oc { --ok:#16a34a; --warn:#d97706; --bad:#dc2626; --soft:#f6f7fb;
           display:flex; flex-direction:column; gap:14px; color:var(--text,#0f172a); }
@@ -583,6 +599,20 @@ export class OltConfig {
   estado = signal<any>(null);
   writeEnabled = signal(false);
   olts = signal<ZteOltRow[]>([]);
+  livianoEnviando = signal(false);
+
+  cambiarLiviano(o: ZteOltRow, activo: boolean) {
+    this.livianoEnviando.set(true);
+    this.api.oltcLiviano(o.id, activo).subscribe({
+      next: (r: any) => {
+        this.livianoEnviando.set(false);
+        if (r?.ok === false) { this.notify.error(r?.error || 'No se pudo cambiar el modo liviano.'); return; }
+        this.olts.set(this.olts().map((x) => x.id === o.id ? { ...x, snmpLiviano: activo } : x));
+        this.notify.ok(activo ? 'Modo liviano encendido: el NOC consulta menos esta OLT.' : 'Modo liviano apagado: monitoreo completo.');
+      },
+      error: (e: any) => { this.livianoEnviando.set(false); this.notify.error(e?.message || 'No se pudo cambiar el modo liviano.'); },
+    });
+  }
   oltId = signal<number | null>(null);
   olt = computed(() => this.olts().find((x) => x.id === this.oltId()) || null);
   familia = signal<string | null>(null);
@@ -600,6 +630,44 @@ export class OltConfig {
 
   botones = signal<any[]>([]);
   logs = signal<any[]>([]);
+
+  /** Nombre que entiende cualquiera para cada script del ERP / legacy (kxt_adm_script) o acción del NOC. */
+  private static readonly ACCIONES: Record<string, string> = {
+    olt_equipo_nuevo: 'Buscar ONU nueva',
+    olt_equipo_nuevo_onu: 'Enganche · registrar ONU',
+    olt_equipo_nuevo_set: 'Enganche · configurar servicio',
+    olt_equipo_desengarchar: 'Desenganchar ONU',
+    olt_equipo_desenganchar: 'Desenganchar ONU',
+    estado_cliente_sucursal: 'Ver estado de la ONU',
+    potencia_cliente_sucursal: 'Ver potencia de la ONU',
+    olt_corte: 'Cortar servicio',
+    olt_reconexion: 'Reconectar servicio',
+    GUARDADO: 'Guardado programado',
+    REAPLICAR: 'Reaplicar cambios sin guardar',
+  };
+
+  accionTxt(l: any): string {
+    const crudo = String(l?.template_name || l?.template_code || '').trim();
+    if (!crudo) return '—';
+    const directo = OltConfig.ACCIONES[l?.template_code] && l?.template_code !== 'ERP' && l?.template_code !== 'LEGACY'
+      ? OltConfig.ACCIONES[l.template_code] : null;
+    if (directo) return directo;
+    const limpio = crudo.replace(/^legacy:\s*/i, '').replace(/\s*\(legacy\)\s*$/i, '');
+    return limpio.split(/\s*\+\s*/).map((x) => {
+      const k = x.trim();
+      if (OltConfig.ACCIONES[k]) return OltConfig.ACCIONES[k];
+      if (/^[a-z0-9_]+$/.test(k)) { const t = k.replace(/_/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1); }
+      return k;
+    }).join(' + ');
+  }
+
+  origen(l: any): { k: string; t: string } {
+    const c = String(l?.template_code || '');
+    if (c === 'LEGACY') return { k: 'leg', t: 'Legacy' };
+    if (c === 'ERP') return { k: 'app', t: 'App/ERP' };
+    if (c === 'GUARDADO' || c === 'REAPLICAR') return { k: 'auto', t: 'NOC' };
+    return { k: 'noc', t: 'NOC' };
+  }
   logAbierto = signal<number | null>(null);
 
   // cambios sin guardar (bitácora de la OLT)

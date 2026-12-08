@@ -9,6 +9,7 @@ import type {
   MapaElementoGeometriaRequest,
   PagedResponse,
   MapaMaterialesCaja,
+  MapaMovimientoCaja,
   MapaNapClientes,
 } from '../mapa.models';
 
@@ -56,6 +57,10 @@ export class MapaElementosRepository {
 
   clientesNap(id: number) {
     return this.api.clientesNap(id).pipe(map((r) => unwrapOrThrow<MapaNapClientes>(r)));
+  }
+
+  movimientosCaja(id: number) {
+    return this.api.movimientosCaja(id).pipe(map((r) => unwrapOrThrow<MapaMovimientoCaja[]>(r)));
   }
 
   materialesCaja(id: number) {

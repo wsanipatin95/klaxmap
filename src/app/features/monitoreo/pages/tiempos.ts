@@ -33,6 +33,8 @@ import { NocApi } from '../services/noc-api';
   `,
 })
 export class TiemposConfig {
+  /** Ya no se usan: el enriquecimiento por consola (CLI) se reemplazo por SNMP. */
+  private static readonly FUERA = new Set(['enrich_seconds']);
   private api = inject(NocApi);
   items = signal<any[]>([]);
   msg = signal('');
@@ -41,7 +43,7 @@ export class TiemposConfig {
     // Solo INTERVALOS (claves *_seconds). Los umbrales de monitoreo/alertas y las
     // notificaciones viven en sus propias pestañas.
     this.api.settings().subscribe((s) => this.items.set(
-      s.filter((x) => { const k = String(x.settingKey); return k.endsWith('_seconds') && !k.startsWith('notify_'); })));
+      s.filter((x) => { const k = String(x.settingKey); return k.endsWith('_seconds') && !k.startsWith('notify_') && !TiemposConfig.FUERA.has(k); })));
   }
 
   save(s: any) {

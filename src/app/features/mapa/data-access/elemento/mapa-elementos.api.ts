@@ -9,6 +9,7 @@ import type {
   MapaElementoGeometriaRequest,
   PagedResponse,
   MapaMaterialesCaja,
+  MapaMovimientoCaja,
   MapaNapClientes,
 } from '../mapa.models';
 
@@ -78,5 +79,9 @@ export class MapaElementosApi {
 
   materialesCaja(id: number) {
     return this.http.get<ApiEnvelope<MapaMaterialesCaja>>(`${this.baseUrl}/${id}/materiales`);
+  }
+
+  movimientosCaja(id: number) {
+    return this.http.get<ApiEnvelope<MapaMovimientoCaja[]>>(`${this.baseUrl}/${id}/movimientos`);
   }
 }

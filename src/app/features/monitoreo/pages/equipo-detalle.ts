@@ -12,7 +12,45 @@ import { areaDs, zabbixDs, cpuColor, fmtUptime, fmtBps, fmtCap, fmtG, stats } fr
   selector: 'app-equipo-detalle',
   standalone: true,
   imports: [LineChart, FormsModule],
-  styles: [`.lg{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:7px;vertical-align:-1px}`],
+  styles: [`.lg{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:7px;vertical-align:-1px}
+    .eh-tabs{display:flex;gap:4px;border-bottom:1px solid var(--border,#ece8f1);margin:0 0 16px}
+    .eh-tabs button{display:inline-flex;align-items:center;gap:7px;border:none;background:none;padding:10px 14px;font:600 13px inherit;font-family:inherit;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+    .eh-tabs button:hover{color:inherit}
+    .eh-tabs button.on{color:#7b0061;border-bottom-color:#7b0061}
+    .eh-now{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;border-radius:12px;background:#fef2f2;border:1px solid #fecaca;color:#b42318;margin-bottom:14px;font-size:13px}
+    .eh-now.gen{background:#fff7ed;border-color:#fed7aa;color:#c2410c}
+    .eh-now span{color:#6b6577}
+    .eh-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:12px}
+    .eh-k{background:#fff;border:1px solid var(--border,#ece8f1);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:4px;min-width:0}
+    .eh-k > span{font-size:12px;color:var(--muted);font-weight:600;display:flex;align-items:center;gap:6px}
+    .eh-k b{font-size:22px;font-weight:800;line-height:1.15}
+    .eh-k small{font-size:12px;color:var(--muted)}
+    .eh-k.wide b{color:#16794a}
+    .eh-k.pronto b{color:#b45309}
+    .eh-k.venc b{color:#b42318}
+    .eh-bar{height:6px;border-radius:999px;background:#efebf4;overflow:hidden;margin:4px 0 2px}
+    .eh-bar i{display:block;height:100%;border-radius:999px;background:#16a34a}
+    .eh-k.pronto .eh-bar i{background:#f59e0b}
+    .eh-k.venc .eh-bar i{background:#dc2626}
+    .eh-acts{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+    .eh-grid{display:grid;grid-template-columns:1fr;gap:14px}
+    .eh-grid.dos{grid-template-columns:1fr 1fr}
+    .eh-tw{max-height:420px;overflow:auto;padding:0!important}
+    .eh-t{width:100%;border-collapse:collapse;font-size:12.5px}
+    .eh-t th{position:sticky;top:0;background:#faf9fc;text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.3px;color:var(--muted);padding:9px 14px;border-bottom:1px solid var(--border,#ece8f1)}
+    .eh-t td{padding:9px 14px;border-bottom:1px solid #f4f1f7;white-space:nowrap}
+    .eh-t td:nth-child(3){white-space:normal}
+    .eh-vacio{padding:18px;color:var(--muted);font-size:12.5px;text-align:center}
+    .hlp{position:relative;display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:#efebf4;color:#6b6577;font:800 10.5px/1 inherit;font-family:inherit;font-style:normal;cursor:help;outline:none;text-transform:none;letter-spacing:0}
+    .hlp:hover,.hlp:focus{background:#7b0061;color:#fff}
+    .hlp::after{content:attr(data-tip);position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);width:max-content;max-width:240px;background:#1a1526;color:#fff;font-size:12px;font-weight:500;line-height:1.45;padding:8px 10px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .12s;z-index:30;white-space:normal;text-align:left}
+    .hlp:hover::after,.hlp:focus::after{opacity:1}
+    .eh-dlg{width:380px;max-width:92vw}
+    .eh-f{display:flex;flex-direction:column;gap:6px;font-size:12.5px;font-weight:600;margin-bottom:12px}
+    .eh-f .inp{width:100%}
+    .eh-u{display:flex;align-items:center;gap:8px;font-weight:500;color:var(--muted)}
+    .eh-dacts{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
+    @media(max-width:900px){.eh-kpis{grid-template-columns:repeat(2,1fr)}.eh-grid.dos{grid-template-columns:1fr}}`],
   template: `
     <a class="back" (click)="back()" style="cursor:pointer"><i class="pi pi-chevron-left"></i> Equipos</a>
     @if (dev(); as d) {
@@ -38,6 +76,117 @@ import { areaDs, zabbixDs, cpuColor, fmtUptime, fmtBps, fmtCap, fmtG, stats } fr
         <div class="m"><div class="k">Último visto</div><div class="v" [title]="d.last_seen_at || 'nunca respondió'">{{ visto(d.last_seen_at) }}</div></div>
       </div>
 
+      @if (d.device_type === 'energia') {
+        <div class="eh-tabs">
+          <button [class.on]="vista() === 'lecturas'" (click)="vista.set('lecturas')"><i class="pi pi-chart-line"></i> Lecturas</button>
+          <button [class.on]="vista() === 'historial'" (click)="verHistorial()">
+            <i class="pi" [class.pi-cog]="esGen(d)" [class.pi-bolt]="!esGen(d)"></i> {{ esGen(d) ? 'Generador y mantenimiento' : 'Cortes y mantenimiento' }}
+          </button>
+        </div>
+      }
+
+      @if (d.device_type === 'energia' && vista() === 'historial') {
+        @if (hist(); as h) {
+          @if (h.eventos?.length && !h.eventos[0].fin) {
+            <div class="eh-now" [class.gen]="h.rol === 'generador'">
+              <i class="pi" [class.pi-cog]="h.rol === 'generador'" [class.pi-bolt]="h.rol !== 'generador'"></i>
+              <b>{{ h.rol === 'generador' ? 'Generador encendido ahora' : 'Sin luz ahora' }}</b>
+              <span>desde {{ fecha(h.eventos[0].inicio) }} · {{ dur(h.eventos[0].seg) }}</span>
+            </div>
+          }
+
+          @if (h.generador; as g) {
+            <div class="eh-kpis">
+              <div class="eh-k">
+                @if (h.rol === 'generador') {
+                  <span>Horas de uso <i class="hlp" tabindex="0" data-tip="Horas que lleva encendido el generador. Ajústalo con su horómetro.">?</i></span>
+                } @else {
+                  <span>Horas sin luz <i class="hlp" tabindex="0" data-tip="Horas acumuladas sin luz de la red: lo que trabajó el generador manual o el respaldo. Ajústalo con el horómetro del generador.">?</i></span>
+                }
+                <b>{{ g.horas_uso }} h</b>
+              </div>
+              <div class="eh-k wide" [class.venc]="g.faltan <= 0" [class.pronto]="g.faltan > 0 && g.faltan <= g.cada_horas * 0.1">
+                <span>Próximo mantenimiento <i class="hlp" tabindex="0" data-tip="Se cuenta desde el último mantenimiento registrado.">?</i></span>
+                <b>{{ g.faltan > 0 ? 'en ' + g.faltan + ' h' : 'Vencido hace ' + (-g.faltan) + ' h' }}</b>
+                <div class="eh-bar"><i [style.width.%]="pctMant(g)"></i></div>
+                <small>{{ g.desde_mant }} de {{ g.cada_horas }} h · último: {{ g.ultimo_mant ? fecha(g.ultimo_mant) : 'ninguno' }}</small>
+              </div>
+              <div class="eh-k"><span>{{ h.rol === 'generador' ? 'Encendidas este mes' : 'Cortes este mes' }}</span><b>{{ h.mes.veces }}</b><small>{{ horas(h.mes.horas) }}</small></div>
+              <div class="eh-k"><span>Este año</span><b>{{ h.anio.veces }}</b><small>{{ horas(h.anio.horas) }}</small></div>
+            </div>
+            <div class="eh-acts">
+              <button class="btn pri" (click)="abrirMant()"><i class="pi pi-wrench"></i> Registrar mantenimiento</button>
+              <button class="btn ghost" (click)="abrirAjuste(g)"><i class="pi pi-sliders-h"></i> Ajustar</button>
+            </div>
+          }
+
+          <div class="eh-grid" [class.dos]="!!h.generador">
+            <div class="panel">
+              <div class="ph">{{ h.rol === 'generador' ? 'Encendidas' : 'Cortes de luz' }}
+                @if (h.rol !== 'generador') { <i class="hlp" tabindex="0" data-tip="Tiempo que el breaker estuvo sin responder. Si el sitio tenía luz, fue su WiFi.">?</i> }
+              </div>
+              <div class="pb eh-tw">
+                @if (h.eventos?.length) {
+                  <table class="eh-t">
+                    <thead><tr><th>Inicio</th><th>Fin</th><th>Duración</th></tr></thead>
+                    <tbody>
+                      @for (e of h.eventos; track e.id) {
+                        <tr><td>{{ fecha(e.inicio) }}</td><td>{{ e.fin ? fecha(e.fin) : 'en curso' }}</td><td><b>{{ dur(e.seg) }}</b></td></tr>
+                      }
+                    </tbody>
+                  </table>
+                } @else { <div class="eh-vacio">Sin registros todavía.</div> }
+              </div>
+            </div>
+            @if (h.generador; as g) {
+              <div class="panel">
+                <div class="ph">Mantenimientos</div>
+                <div class="pb eh-tw">
+                  @if (g.mantenimientos?.length) {
+                    <table class="eh-t">
+                      <thead><tr><th>Fecha</th><th>Horas</th><th>Nota</th><th>Por</th></tr></thead>
+                      <tbody>
+                        @for (m of g.mantenimientos; track m.id) {
+                          <tr><td>{{ fecha(m.fecha) }}</td><td><b>{{ m.horas }} h</b></td><td>{{ m.nota || '—' }}</td><td>{{ m.usuario || '—' }}</td></tr>
+                        }
+                      </tbody>
+                    </table>
+                  } @else { <div class="eh-vacio">Sin mantenimientos registrados.</div> }
+                </div>
+              </div>
+            }
+          </div>
+        } @else {
+          <div class="eh-vacio">Cargando…</div>
+        }
+      }
+
+      @if (dlgEnergia()) {
+        <div class="overlay on" style="z-index:70" (click)="dlgEnergia.set('')"></div>
+        <div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:71" (click)="dlgEnergia.set('')">
+          <div class="panel eh-dlg" (click)="$event.stopPropagation()">
+            <div class="ph">{{ dlgEnergia() === 'mant' ? 'Registrar mantenimiento' : 'Ajustar' }}</div>
+            <div class="pb">
+              @if (dlgEnergia() === 'ajuste') {
+                <label class="eh-f">Mantenimiento cada <i class="hlp" tabindex="0" data-tip="Horas entre un mantenimiento y otro. Lo usual: 250 h.">?</i>
+                  <span class="eh-u"><input class="inp" type="number" min="10" [(ngModel)]="fCada"> h</span></label>
+              }
+              <label class="eh-f">Horómetro actual <i class="hlp" tabindex="0" data-tip="Opcional. Lo que marca el contador de horas del generador; el NOC se alinea con ese número.">?</i>
+                <span class="eh-u"><input class="inp" type="number" min="0" step="0.1" [(ngModel)]="fHorometro" placeholder="opcional"> h</span></label>
+              @if (dlgEnergia() === 'mant') {
+                <label class="eh-f">Nota
+                  <input class="inp" [(ngModel)]="fNota" placeholder="ej. cambio de aceite y filtros"></label>
+              }
+              <div class="eh-dacts">
+                <button class="btn ghost" (click)="dlgEnergia.set('')">Cancelar</button>
+                <button class="btn pri" [disabled]="guardandoEne()" (click)="guardarEnergia()">Guardar</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      }
+
+      @if (d.device_type !== 'energia' || vista() === 'lecturas') {
       <div style="display:flex;gap:8px;align-items:center;margin-bottom:14px">
         <span class="aviso" style="font-size:12px;color:var(--muted)"><i class="pi pi-clock"></i> Histórico:</span>
         <span class="segT">
@@ -93,6 +242,7 @@ import { areaDs, zabbixDs, cpuColor, fmtUptime, fmtBps, fmtCap, fmtG, stats } fr
         }
       }
       </div>
+      }
 
       @if (d.device_type !== 'energia') {
       <div class="panel" style="margin-top:14px">
@@ -351,6 +501,57 @@ export class EquipoDetalle implements OnDestroy {
   trafIface = signal<number>(0);   // 0 = suma del equipo; >0 = id de interfaz (estilo Zabbix)
   trafSel = 0;
 
+  vista = signal<'lecturas' | 'historial'>('lecturas');
+  hist = signal<any | null>(null);
+  dlgEnergia = signal<'' | 'mant' | 'ajuste'>('');
+  guardandoEne = signal(false);
+  fHorometro: number | null = null;
+  fCada: number | null = null;
+  fNota = '';
+
+  esGen(d: any): boolean { return d?.energia_rol === 'generador'; }
+  verHistorial() { this.vista.set('historial'); this.cargarHistorial(); }
+  cargarHistorial() {
+    this.api.energiaHistorial(this.id).subscribe({
+      next: (h) => this.hist.set(h),
+      error: (e: any) => this.notify.error(e?.error?.mensaje || 'No se pudo leer el historial de energía.'),
+    });
+  }
+  abrirMant() { this.fHorometro = null; this.fNota = ''; this.dlgEnergia.set('mant'); }
+  abrirAjuste(g: any) { this.fCada = g?.cada_horas ?? 250; this.fHorometro = null; this.dlgEnergia.set('ajuste'); }
+  guardarEnergia() {
+    const horometro = this.fHorometro == null || (this.fHorometro as any) === '' ? null : +this.fHorometro;
+    const req = this.dlgEnergia() === 'mant'
+      ? this.api.energiaMantenimiento(this.id, { horometro, nota: this.fNota.trim() })
+      : this.api.energiaGenerador(this.id, { cada_horas: this.fCada == null ? null : +this.fCada, horometro });
+    this.guardandoEne.set(true);
+    req.subscribe({
+      next: (h) => { this.guardandoEne.set(false); this.dlgEnergia.set(''); if (h) this.hist.set(h); else this.cargarHistorial(); this.notify.ok('Guardado.'); },
+      error: (e: any) => { this.guardandoEne.set(false); this.notify.error(e?.error?.mensaje || e?.message || 'No se pudo guardar.'); },
+    });
+  }
+  pctMant(g: any): number { return g?.cada_horas ? Math.max(0, Math.min(100, (g.desde_mant / g.cada_horas) * 100)) : 0; }
+  horas(h: number | null | undefined): string {
+    const v = +(h || 0);
+    if (v < 1) return Math.round(v * 60) + ' min';
+    return (Math.round(v * 10) / 10) + ' h';
+  }
+  dur(seg: number | null | undefined): string {
+    const s = Math.max(0, Math.round(+(seg || 0)));
+    if (s < 60) return s + ' s';
+    const m = Math.floor(s / 60), h = Math.floor(m / 60), d = Math.floor(h / 24);
+    if (d > 0) return d + ' d ' + (h % 24) + ' h';
+    if (h > 0) return h + ' h ' + (m % 60) + ' min';
+    return m + ' min';
+  }
+  fecha(v: any): string {
+    if (!v) return '—';
+    const t = new Date(v);
+    if (isNaN(t.getTime())) return String(v);
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${p(t.getDate())}/${p(t.getMonth() + 1)}/${t.getFullYear()} ${p(t.getHours())}:${p(t.getMinutes())}`;
+  }
+
   constructor() {
     this.id = +this.route.snapshot.paramMap.get('id')!;
     // Toma SNMP INMEDIATA al entrar (no esperamos al primer salto del contador).
@@ -379,6 +580,7 @@ export class EquipoDetalle implements OnDestroy {
       const c = this.countdown() - 1;
       if (c <= 0) {
         this.countdown.set(60);
+        if (this.vista() === 'historial') this.cargarHistorial();
         // El contador FUERZA una toma SNMP real del equipo y recién ahí re-lee, así actualiza datos
         // de verdad (no solo re-muestra lo cacheado). Si el sondeo falla, re-lee igual.
         this.api.devicePoll(this.id).subscribe({ next: () => this.refrescarVivo(), error: () => this.refrescarVivo() });

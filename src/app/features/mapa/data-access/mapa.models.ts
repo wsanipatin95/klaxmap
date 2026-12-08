@@ -316,6 +316,12 @@ export interface MapaNapCliente {
   cliente?: string | null;
   documento?: string | null;
   estado?: string | null;
+  /** Contrato saldado (terminado): su puerto se puede reusar cuando la caja esta llena. */
+  saldado?: boolean;
+  /** Solo en el historial: cuando entro, cuando salio y por que. */
+  desde?: string | null;
+  hasta?: string | null;
+  motivo?: string | null;
 }
 
 // ── Material que los tecnicos dejaron en una caja (pestana "Materiales"). Solo vista. ──
@@ -328,6 +334,16 @@ export interface MapaMaterialCaja {
   serie?: string | null;
   fecha?: string | null;
   adicional?: boolean;
+}
+
+/** Lo que hicieron los tecnicos en una caja (amarres, retiros, activacion) para el Historial. */
+export interface MapaMovimientoCaja {
+  fecha: string | null;
+  usuario: string | null;
+  accion: string;
+  detalle?: string | null;
+  antes?: string | null;
+  despues?: string | null;
 }
 
 export interface MapaMaterialesCaja {
@@ -346,5 +362,9 @@ export interface MapaNapClientes {
   total: number;
   ocupados: number;
   disponibles: number;
+  /** Puertos ocupados por contratos saldados: se liberan solos al asignar si la caja esta llena. */
+  liberables?: number;
   clientes: MapaNapCliente[];
+  /** Clientes que estuvieron en la caja y salieron (no se borran). */
+  historial?: MapaNapCliente[];
 }
