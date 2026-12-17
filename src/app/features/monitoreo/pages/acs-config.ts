@@ -112,7 +112,7 @@ import { NocNotify } from '../services/noc-notify';
                     <div class="cf-c"><div class="cf-copy"><span class="mono">{{ cfg.acs_url || '—' }}</span><button class="btn ghost xs" (click)="copiar(cfg.acs_url)"><i class="pi pi-copy"></i> Copiar</button></div></div>
                   </div>
                   <div class="cf-row">
-                    <div class="cf-l">Usuario <span class="hlp" tabindex="0" data-tip="Usuario ACS que va en el router.">?</span></div>
+                    <div class="cf-l">Usuario <span class="hlp" tabindex="0" data-tip="Usuario ACS que va en el router. Los routers que ya reportaban sin clave siguen igual; los nuevos tienen que traerla.">?</span></div>
                     <div class="cf-c"><input class="inp" [(ngModel)]="cfg.auth_username" placeholder="ej. inno-acs"></div>
                   </div>
                   <div class="cf-row">
