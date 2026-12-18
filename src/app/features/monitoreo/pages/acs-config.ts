@@ -22,16 +22,25 @@ import { NocNotify } from '../services/noc-notify';
 
       @if (tab() === 'panel') {
         <div class="kpis">
-          <div class="kpi"><div class="kn">{{ devices().length }}</div><div class="kl">Routers</div></div>
-          <div class="kpi ok"><div class="kn">{{ nOnline() }}</div><div class="kl">En línea</div></div>
-          <div class="kpi warn"><div class="kn">{{ nSinContrato() }}</div><div class="kl">Sin contrato</div></div>
-          <div class="kpi"><div class="kn">{{ nConnReq() }}</div><div class="kl">Llamada al instante</div></div>
+          <!-- Cada tarjeta filtra la lista; tocar la activa vuelve a "todos". -->
+          <button type="button" class="kpi" [class.sel]="filtro() === 'todos'" (click)="filtro.set('todos')" title="Ver todos los routers">
+            <div class="kn">{{ devices().length }}</div><div class="kl">Routers</div></button>
+          <button type="button" class="kpi ok" [class.sel]="filtro() === 'online'" (click)="setFiltro('online')" title="Ver solo los que están en línea">
+            <div class="kn">{{ nOnline() }}</div><div class="kl">En línea @if (nOffline()) { <span class="ksub">· {{ nOffline() }} fuera</span> }</div></button>
+          <button type="button" class="kpi warn" [class.sel]="filtro() === 'sin'" (click)="setFiltro('sin')" title="Ver solo los que no están amarrados a un contrato">
+            <div class="kn">{{ nSinContrato() }}</div><div class="kl">Sin contrato</div></button>
+          <button type="button" class="kpi" [class.sel]="filtro() === 'llamada'" (click)="setFiltro('llamada')" title="Ver solo los que se pueden leer al instante">
+            <div class="kn">{{ nConnReq() }}</div><div class="kl">Llamada al instante</div></button>
         </div>
 
         <div class="card">
           <div class="ch bar">
-            <span>Routers registrados <span class="cnt">{{ filtered().length }}</span></span>
-            <input class="search" [(ngModel)]="q" placeholder="Buscar cliente, contrato, serie, marca, IP, MAC…">
+            <span>Routers registrados <span class="cnt">{{ filtered().length }}</span>
+              @if (filtro() !== 'todos') {
+                <button type="button" class="fchip" (click)="filtro.set('todos')" title="Quitar filtro">{{ filtroTxt() }} <i class="pi pi-times"></i></button>
+              }
+            </span>
+            <input class="search" [(ngModel)]="q" placeholder="Buscar cliente, centro, contrato, serie, marca, IP, MAC…">
             <span class="live" title="La lista se actualiza sola cada 30 s (con lo que el NOC ya tiene; no consulta a los routers)"><i class="pi pi-circle-fill" style="font-size:7px"></i> En vivo</span>
           </div>
 
@@ -39,7 +48,7 @@ import { NocNotify } from '../services/noc-notify';
             <div class="tw">
               <table class="rt">
                 <thead><tr>
-                  <th>Equipo</th><th>Cliente</th><th>Red WiFi</th><th>Estado</th><th>Firmware</th><th class="c">Llamada</th><th></th>
+                  <th>Equipo</th><th>Cliente</th><th>Centro</th><th>Red WiFi</th><th>Estado</th><th>Firmware</th><th class="c">Llamada</th><th></th>
                 </tr></thead>
                 <tbody>
                   @for (d of filtered(); track d.id) {
@@ -59,6 +68,7 @@ import { NocNotify } from '../services/noc-notify';
                           <div class="cl-s">Contrato <b class="mono">{{ d.contrato }}</b>@if (d.ipKlax || d.ipCliente) { <span class="mono"> · {{ d.ipKlax || d.ipCliente }}</span> }</div>
                         } @else { <span class="tagw">Sin contrato</span> }
                       </td>
+                      <td>@if (d.centro) { <span class="cen" [title]="d.centro">{{ d.centro }}</span> } @else { <span class="mut">—</span> }</td>
                       <td><span class="ssid" [title]="d.ssid || ''">{{ d.ssid || '—' }}</span></td>
                       <td>
                         <span class="es" [class.on]="dOnline(d)"><i></i>{{ dOnline(d) ? 'En línea' : 'Sin conexión' }}</span>
@@ -82,6 +92,7 @@ import { NocNotify } from '../services/noc-notify';
           } @else {
             <div class="empty">
               @if (q) { Sin resultados para "{{ q }}". }
+              @else if (filtro() !== 'todos') { No hay routers en "{{ filtroTxt() }}". }
               @else { Todavía ningún router hizo Inform. }
             </div>
           }
@@ -779,6 +790,12 @@ import { NocNotify } from '../services/noc-notify';
     .kpi .kl { font-size:12px; color:var(--mut); font-weight:600; margin-top:5px; }
     .kpi.ok .kn { color:#16a34a; }
     .kpi.warn .kn { color:#d97706; }
+    button.kpi { font:inherit; color:inherit; text-align:left; cursor:pointer; transition:border-color .15s, box-shadow .15s, background .15s; }
+    button.kpi:hover { border-color:#d9cce6; box-shadow:0 2px 8px rgba(26,21,38,.06); }
+    button.kpi.sel { border-color:var(--pri); background:#faf6fc; box-shadow:0 0 0 2px rgba(124,0,97,.12); }
+    .kpi .ksub { font-weight:600; color:#b91c1c; }
+    .fchip { margin-left:8px; font:inherit; font-size:11px; font-weight:700; color:var(--pri); background:#f3eef7; border:1px solid #e4d6ee; border-radius:999px; padding:2px 8px; cursor:pointer; }
+    .fchip .pi { font-size:9px; margin-left:3px; }
 
     .row2 { display:grid; grid-template-columns:1.3fr 1fr; gap:14px; align-items:start; }
     @media(max-width:840px){ .row2 { grid-template-columns:1fr; } }
@@ -823,6 +840,7 @@ import { NocNotify } from '../services/noc-notify';
     .mono { font-family:'Consolas','SFMono-Regular',monospace; }
     .sm { font-size:11.5px; }
     .mut { color:var(--mut); }
+    .cen { display:inline-block; max-width:150px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; font-weight:700; color:#4b4357; background:#f5f2f8; border:1px solid var(--line); border-radius:8px; padding:2px 8px; }
     .st { display:inline-block; width:8px; height:8px; border-radius:50%; background:#9ca3af; margin-right:7px; vertical-align:middle; }
     .st.on { background:#16a34a; box-shadow:0 0 0 3px rgba(22,163,74,.15); }
     .rel { font-size:11.5px; color:var(--mut); }
@@ -1684,11 +1702,22 @@ export class AcsConfig implements OnInit, OnDestroy {
   selDevice(): any { const id = this.sel(); if (id == null) return null; return this.devices().find((d) => d.id === id) || null; }
 
   // --- bandeja ---
+  /** Filtro de las tarjetas de arriba (Routers / En línea / Sin contrato / Llamada al instante). */
+  filtro = signal<'todos' | 'online' | 'sin' | 'llamada'>('todos');
+  setFiltro(f: 'online' | 'sin' | 'llamada') { this.filtro.set(this.filtro() === f ? 'todos' : f); }
+  filtroTxt(): string {
+    return ({ todos: 'Todos', online: 'En línea', sin: 'Sin contrato', llamada: 'Llamada al instante' } as any)[this.filtro()];
+  }
+  nOffline(): number { return this.devices().length - this.nOnline(); }
   filtered(): any[] {
     const t = this.q.trim().toLowerCase();
-    const list = this.devices();
+    let list = this.devices();
+    const f = this.filtro();
+    if (f === 'online') list = list.filter((d) => this.dOnline(d));
+    else if (f === 'sin') list = list.filter((d) => !d.contrato);
+    else if (f === 'llamada') list = list.filter((d) => d.hasConnReq && !d.cgnat);
     if (!t) return list;
-    return list.filter((d) => [d.manufacturer, d.modelName, d.serialNumber, d.contrato, d.cliente, d.ipCliente, d.ipKlax, d.macAddress, d.dataModel, d.oltName, d.productClass]
+    return list.filter((d) => [d.manufacturer, d.modelName, d.serialNumber, d.contrato, d.cliente, d.centro, d.ipCliente, d.ipKlax, d.macAddress, d.dataModel, d.oltName, d.productClass]
       .some((v) => String(v == null ? '' : v).toLowerCase().includes(t)));
   }
   nOnline(): number { return this.devices().filter((d) => this.dOnline(d)).length; }

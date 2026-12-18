@@ -1,4 +1,4 @@
-import { Component, inject, signal, computed, OnDestroy } from '@angular/core';
+import { Component, inject, signal, computed, OnDestroy, HostListener } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NocApi, ZteOltRow, OnuRow } from '../services/noc-api';
 import { LineChart } from '../shared/line-chart';
@@ -251,7 +251,11 @@ import { areaDs, stats, Stat } from '../shared/charts';
       <div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:60" (click)="closeModal()">
         <div class="panel" style="width:42vw;min-width:540px;max-width:680px;max-height:92vh;overflow:auto" (click)="$event.stopPropagation()">
           <div class="ph"><span class="t"><i class="pi pi-wifi"></i> {{ clientOnly(o.clientName) }}</span> <span class="mini">{{ o.rawIndex }} · {{ o.serial || 'sin serial' }}</span>
-            <span class="en-vivo" style="margin-left:auto"><span class="st"></span> En vivo · {{ modalCountdown() }} s</span>
+            <span style="margin-left:auto"><span class="en-vivo" role="button" tabindex="0" (click)="leerAhora()" (keydown.enter)="leerAhora()"
+                  [style.color]="vivoPausado() || selViejo() ? '#b45309' : null" style="cursor:pointer"
+                  [title]="vivoPausado() ? 'Lectura en pausa por inactividad. Toque para seguir.' : 'Toque para leer la OLT ahora. Se lee sola cada 30 s (próxima en ' + modalCountdown() + ' s).'">
+              @if (leyendoSel()) { <i class="pi pi-sync pi-spin" style="font-size:11px"></i> } @else { <span class="st" [style.background]="vivoPausado() || selViejo() ? '#d97706' : null"></span> }
+              {{ vivoTxt() }}</span></span>
           </div>
           <div class="pb">
             <div class="meta onu-cards">
@@ -358,7 +362,11 @@ import { areaDs, stats, Stat } from '../shared/charts';
         <div class="panel" style="width:92vw;max-width:1200px" (click)="$event.stopPropagation()">
           <div class="ph">{{ b.title }}
             <span style="margin-left:auto;display:flex;align-items:center;gap:12px">
-              <span class="en-vivo"><span class="st"></span> En vivo · {{ modalCountdown() }} s</span>
+              <span class="en-vivo" role="button" tabindex="0" (click)="leerAhora()" (keydown.enter)="leerAhora()"
+                  [style.color]="vivoPausado() || selViejo() ? '#b45309' : null" style="cursor:pointer"
+                  [title]="vivoPausado() ? 'Lectura en pausa por inactividad. Toque para seguir.' : 'Toque para leer la OLT ahora. Se lee sola cada 30 s (próxima en ' + modalCountdown() + ' s).'">
+              @if (leyendoSel()) { <i class="pi pi-sync pi-spin" style="font-size:11px"></i> } @else { <span class="st" [style.background]="vivoPausado() || selViejo() ? '#d97706' : null"></span> }
+              {{ vivoTxt() }}</span>
               <button class="btn sm ghost" (click)="big.set(null)" title="Cerrar"><i class="pi pi-times"></i></button>
             </span>
           </div>
@@ -967,8 +975,52 @@ export class ClientesOnu implements OnDestroy {
     });
   }
 
+  // ---- FICHA EN VIVO (18-dic-2026) ----------------------------------------------------------
+  // Al abrir se lee la OLT; mientras esté abierta, sola cada 30 s; y tocando el indicador, YA.
+  // El indicador dice la verdad: «En vivo · leído hace 8 s» solo si la OLT contestó; si no,
+  // «Dato de hace 12 min» en naranja. A los 10 min sin tocar nada se pone en pausa.
+  /** Hay una lectura contra la OLT en curso para la ONU abierta. */
+  leyendoSel = signal(false);
+  /** Lectura en pausa por inactividad (10 min sin tocar nada): no se sigue preguntando a la OLT. */
+  vivoPausado = signal(false);
+  private ahoraMs = signal(Date.now());
+  private ultimaActividad = Date.now();
+  private static readonly PAUSA_MS = 10 * 60_000;
+
+  @HostListener('document:click')
+  @HostListener('document:keydown')
+  onActividad() { if (this.sel() && !this.vivoPausado()) this.ultimaActividad = Date.now(); }
+
+  /** Segundos desde la última lectura REAL de la ONU abierta (null = nunca). */
+  selEdadS(): number | null {
+    const u = this.sel()?.updatedAt; if (!u) return null;
+    const t = new Date(u).getTime(); if (isNaN(t)) return null;
+    return Math.max(0, Math.floor((this.ahoraMs() - t) / 1000));
+  }
+  /** El dato NO es de ahora: la OLT no contestó la última lectura (o nunca se leyó). */
+  selViejo(): boolean { const e = this.selEdadS(); return e == null || e > 90; }
+  vivoTxt(): string {
+    if (this.leyendoSel()) return 'Leyendo la OLT…';
+    const e = this.selEdadS();
+    const hace = e == null ? 'sin lectura' : e < 60 ? 'hace ' + e + ' s' : e < 3600 ? 'hace ' + Math.floor(e / 60) + ' min'
+      : e < 86400 ? 'hace ' + Math.floor(e / 3600) + ' h' : 'hace ' + Math.floor(e / 86400) + ' d';
+    if (this.vivoPausado()) return 'En pausa · toque para seguir';
+    if (this.selViejo()) return 'Dato de ' + hace + ' · la OLT no contestó';
+    return 'En vivo · leído ' + hace;
+  }
+  /** Lee la OLT YA (y reanuda si estaba en pausa). */
+  leerAhora() {
+    const cur = this.sel(); if (!cur) return;
+    this.ultimaActividad = Date.now();
+    this.vivoPausado.set(false);
+    this.modalCountdown.set(30);
+    this.refreshSelLight(cur);
+  }
+
   openOnu(o: OnuRow) {
     clearInterval(this.modalTimer);
+    this.ultimaActividad = Date.now();
+    this.vivoPausado.set(false);
     this.sel.set(o);
     // TODO-SNMP: al abrir NO se telnetea. Se lee el dato del barrido SNMP (estado/RX/TX/OLT-RX/consumo)
     // desde la DB. El refresco en vivo hace lo mismo. Cero CLI en la ficha.
@@ -976,6 +1028,11 @@ export class ClientesOnu implements OnDestroy {
     // EN VIVO: contador de 1s; al llegar a 0 refresca y reinicia.
     this.modalCountdown.set(30);
     this.modalTimer = setInterval(() => {
+      this.ahoraMs.set(Date.now());
+      if (this.vivoPausado()) return;
+      // 10 min sin tocar nada, o la pestaña oculta: no se sigue preguntando a la OLT.
+      if (Date.now() - this.ultimaActividad > ClientesOnu.PAUSA_MS) { this.vivoPausado.set(true); return; }
+      if (typeof document !== 'undefined' && document.hidden) return;
       const c = this.modalCountdown() - 1;
       if (c <= 0) { const cur = this.sel(); if (cur) this.refreshSelLight(cur); this.modalCountdown.set(30); }
       else this.modalCountdown.set(c);
@@ -1005,9 +1062,10 @@ export class ClientesOnu implements OnDestroy {
     this.loadHistory(o);
     this.api.zteOnuAlerts(o.rawIndex).subscribe((a) => this.onuAlerts.set(a));
     // Refresco SNMP DIRIGIDO a esta ONU (estado + potencias + consumo). NO telnetea la OLT.
+    this.leyendoSel.set(true);
     this.api.zteOnuSnmpRefresh(o.id).subscribe({
-      next: (u) => { if (u && this.sel()?.id === o.id) this.sel.set(u); },
-      error: () => {},
+      next: (u) => { this.leyendoSel.set(false); this.ahoraMs.set(Date.now()); if (u && this.sel()?.id === o.id) this.sel.set(u); },
+      error: () => this.leyendoSel.set(false),
     });
   }
 
