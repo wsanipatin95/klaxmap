@@ -134,6 +134,26 @@ export class NocApi {
   createDevice(body: any): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/devices`, body).pipe(map(unwrap)); }
   updateDevice(id: number, body: any): Observable<any> { return this.http.put<ApiEnvelope<any>>(`${API}/devices/${id}`, body).pipe(map(unwrap)); }
   deviceSsh(id: number): Observable<any> { return this.http.get<ApiEnvelope<any>>(`${API}/devices/${id}/ssh`).pipe(map(unwrap)); }
+  // ---- MikroTik: pestanas de la ficha (SOLO LECTURA, etapa 1) ----
+  mkLeer(id: number, seccion: string, forzar = false): Observable<any> { return this.http.get<ApiEnvelope<any>>(`${API}/devices/${id}/mikrotik/${seccion}?forzar=${forzar}`).pipe(map(unwrap)); }
+  mkPing(id: number, ip: string, interfaz = ''): Observable<any> {
+    const q = `ip=${encodeURIComponent(ip)}` + (interfaz ? `&interfaz=${encodeURIComponent(interfaz)}` : '');
+    return this.http.post<ApiEnvelope<any>>(`${API}/devices/${id}/mikrotik/ping?${q}`, {}).pipe(map(unwrap));
+  }
+  mkPruebaIniciar(id: number, tipo: string, ip: string, interfaz = '', cantidad = 10, tamano = 0): Observable<any> {
+    const q = `tipo=${tipo}&ip=${encodeURIComponent(ip)}&cantidad=${cantidad}&tamano=${tamano}` + (interfaz ? `&interfaz=${encodeURIComponent(interfaz)}` : '');
+    return this.http.post<ApiEnvelope<any>>(`${API}/devices/${id}/mikrotik/prueba?${q}`, {}).pipe(map(unwrap));
+  }
+  mkPruebaVer(id: number, pid: string, desde: number): Observable<any> { return this.http.get<ApiEnvelope<any>>(`${API}/devices/${id}/mikrotik/prueba/${pid}?desde=${desde}`).pipe(map(unwrap)); }
+  mkPruebaDetener(id: number, pid: string): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/devices/${id}/mikrotik/prueba/${pid}/detener`, {}).pipe(map(unwrap)); }
+  // ---- Terminal de la OLT (Equipos) ----
+  oltTermAbiertas(id: number): Observable<any[]> { return this.http.get<ApiEnvelope<any[]>>(`${API}/devices/${id}/olt-terminal`).pipe(map(unwrap)); }
+  oltTermAbrir(id: number): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/devices/${id}/olt-terminal`, {}).pipe(map(unwrap)); }
+  oltTermLeer(id: number, tid: string, desde: number, espera = 15000): Observable<any> { return this.http.get<ApiEnvelope<any>>(`${API}/devices/${id}/olt-terminal/${tid}?desde=${desde}&espera=${espera}`).pipe(map(unwrap)); }
+  oltTermTeclas(id: number, tid: string, texto: string): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/devices/${id}/olt-terminal/${tid}/teclas`, { texto }).pipe(map(unwrap)); }
+  oltTermCerrar(id: number, tid: string): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/devices/${id}/olt-terminal/${tid}/cerrar`, {}).pipe(map(unwrap)); }
+  mkCambios(id: number): Observable<any> { return this.http.get<ApiEnvelope<any>>(`${API}/devices/${id}/mikrotik/cambios`).pipe(map(unwrap)); }
+  mkDiferencia(id: number, antes: number, despues: number): Observable<any> { return this.http.get<ApiEnvelope<any>>(`${API}/devices/${id}/mikrotik/cambios/diferencia?antes=${antes}&despues=${despues}`).pipe(map(unwrap)); }
   devicePoll(id: number): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/devices/${id}/poll`, {}).pipe(map(unwrap)); }
   energiaHistorial(id: number): Observable<any> { return this.http.get<ApiEnvelope<any>>(`${API}/energia/${id}/historial`).pipe(map(unwrap)); }
   energiaMantenimiento(id: number, body: { horometro?: number | null; nota?: string }): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/energia/${id}/mantenimiento`, body).pipe(map(unwrap)); }
@@ -252,7 +272,7 @@ export class NocApi {
   notifyUpdateDeviceAlert(id: number, body: any): Observable<any> { return this.http.put<ApiEnvelope<any>>(`${API}/notify/device-alerts/${id}`, body).pipe(map(unwrap)); }
   zteRefresh(id: number, onuId: number, port: string): Observable<OnuRow> { return this.http.post<ApiEnvelope<OnuRow>>(`${API}/zte/olts/${id}/onus/${onuId}/refresh?port=${port}`, {}).pipe(map(unwrap)); }
   /** Refresco SNMP DIRIGIDO a UNA ONU (potencia + consumo), sin telnet. */
-  zteOnuSnmpRefresh(id: number): Observable<OnuRow> { return this.http.post<ApiEnvelope<OnuRow>>(`${API}/zte/onus/${id}/snmp-refresh`, {}).pipe(map(unwrap)); }
+  zteOnuSnmpRefresh(id: number, cli = false): Observable<OnuRow> { return this.http.post<ApiEnvelope<OnuRow>>(`${API}/zte/onus/${id}/snmp-refresh${cli ? '?cli=true' : ''}`, {}).pipe(map(unwrap)); }
   zteOnuHistory(id: number, metric = 'onu_rx_optical_power_dbm', mins = 10080, pad = false, buckets = 120): Observable<Point[]> {
     return this.http.get<ApiEnvelope<Point[]>>(`${API}/zte/onus/${id}/history?metric=${metric}&mins=${mins}&pad=${pad}&buckets=${buckets}`).pipe(map(unwrap));
   }
@@ -287,6 +307,17 @@ export class NocApi {
   oltcTarjetas(oltId: number): Observable<any> { return this.http.get<ApiEnvelope<any>>(`${API}/olt-config/olt/${oltId}/tarjetas`).pipe(map(unwrap)); }
   oltcBotonPreview(accion: string, onuId: number | null, oltId: number | null, params: any): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/olt-config/boton/preview`, { accion, onuId, oltId, params }).pipe(map(unwrap)); }
   oltcBotonEjecutar(accion: string, onuId: number | null, oltId: number | null, params: any): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/olt-config/boton/ejecutar`, { accion, onuId, oltId, params }).pipe(map(unwrap)); }
+  oltcPlanes(oltId: number, forzar = false): Observable<any> { return this.http.get<ApiEnvelope<any>>(`${API}/olt-config/olt/${oltId}/planes${forzar ? '?forzar=true' : ''}`).pipe(map(unwrap)); }
+  oltcPlanesTodas(): Observable<any> { return this.http.get<ApiEnvelope<any>>(`${API}/olt-config/planes/todas`).pipe(map(unwrap)); }
+  oltcPlanGuardar(body: { olts: number[]; mbps: number; sir: number; pir: number }): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/olt-config/planes`, body).pipe(map(unwrap)); }
+  oltcPlanBorrar(oltId: number, nombre: string): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/olt-config/olt/${oltId}/planes/${encodeURIComponent(nombre)}/borrar`, {}).pipe(map(unwrap)); }
+  oltcSesiones(oltId: number): Observable<any> { return this.http.get<ApiEnvelope<any>>(`${API}/olt-config/olt/${oltId}/sesiones`).pipe(map(unwrap)); }
+  oltcUsuarios(oltId: number): Observable<any> { return this.http.get<ApiEnvelope<any>>(`${API}/olt-config/olt/${oltId}/usuarios`).pipe(map(unwrap)); }
+  oltcBorrarUsuario(oltId: number, nombre: string): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/olt-config/olt/${oltId}/usuarios/${encodeURIComponent(nombre)}/borrar`, {}).pipe(map(unwrap)); }
+  oltcUsuarioTerminalTodas(): Observable<any> { return this.http.get<ApiEnvelope<any>>(`${API}/olt-config/usuario-terminal/todas`).pipe(map(unwrap)); }
+  oltcUsuarioTerminalProgreso(): Observable<any> { return this.http.get<ApiEnvelope<any>>(`${API}/olt-config/usuario-terminal/todas/progreso`).pipe(map(unwrap)); }
+  oltcCrearUsuarioTerminalTodas(): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/olt-config/usuario-terminal/todas`, {}).pipe(map(unwrap)); }
+  oltcCrearUsuarioTerminal(oltId: number): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/olt-config/olt/${oltId}/usuario-terminal`, {}).pipe(map(unwrap)); }
   oltcSinGuardar(oltId: number): Observable<any> { return this.http.get<ApiEnvelope<any>>(`${API}/olt-config/olt/${oltId}/sin-guardar`).pipe(map(unwrap)); }
   oltcReaplicarPreview(oltId: number, ids: number[]): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/olt-config/olt/${oltId}/reaplicar/preview`, { ids }).pipe(map(unwrap)); }
   oltcReaplicar(oltId: number, ids: number[]): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/olt-config/olt/${oltId}/reaplicar`, { ids }).pipe(map(unwrap)); }

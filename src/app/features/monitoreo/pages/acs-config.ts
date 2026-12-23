@@ -56,27 +56,25 @@ import { NocNotify } from '../services/noc-notify';
                       <td>
                         <div class="eq">
                           <span class="eq-ic" [class.on]="dOnline(d)"><i class="pi pi-wifi"></i></span>
-                          <div class="eq-tx">
-                            <div class="eq-n">{{ marca(d.manufacturer) }} <span>{{ d.modelName || d.productClass || '' }}</span></div>
-                            <div class="eq-s mono">{{ d.serialNumber || '—' }}</div>
-                          </div>
+                          <span class="eq-n">{{ marca(d.manufacturer) }} <span>{{ d.modelName || d.productClass || '' }}</span></span>
+                          <span class="eq-s mono">{{ d.serialNumber || '—' }}</span>
                         </div>
                       </td>
                       <td>
                         @if (d.contrato) {
-                          @if (d.cliente) { <div class="cl-nm" [title]="d.cliente">{{ d.cliente }}</div> }
-                          <div class="cl-s">Contrato <b class="mono">{{ d.contrato }}</b>@if (d.ipKlax || d.ipCliente) { <span class="mono"> · {{ d.ipKlax || d.ipCliente }}</span> }</div>
+                          <div class="cl1" [title]="(d.cliente || '') + ' · contrato ' + d.contrato + ((d.ipKlax || d.ipCliente) ? ' · IP ' + (d.ipKlax || d.ipCliente) : '')">
+                            @if (d.cliente) { <span class="cl-nm">{{ d.cliente }}</span> }
+                            <b class="mono cl-ct">{{ d.contrato }}</b>
+                          </div>
                         } @else { <span class="tagw">Sin contrato</span> }
                       </td>
                       <td>@if (d.centro) { <span class="cen" [title]="d.centro">{{ d.centro }}</span> } @else { <span class="mut">—</span> }</td>
                       <td><span class="ssid" [title]="d.ssid || ''">{{ d.ssid || '—' }}</span></td>
                       <td>
-                        <span class="es" [class.on]="dOnline(d)"><i></i>{{ dOnline(d) ? 'En línea' : 'Sin conexión' }}</span>
-                        <div class="es-s" [title]="abs(d.lastInformAt)">{{ rel(d.lastInformAt) }}</div>
+                        <span class="es" [class.on]="dOnline(d)" [title]="abs(d.lastInformAt)"><i></i>{{ dOnline(d) ? 'En línea' : 'Sin conexión' }} <span class="es-s">· {{ rel(d.lastInformAt) }}</span></span>
                       </td>
                       <td>
-                        <div class="fw" [title]="d.softwareVersion || ''">{{ fwCorto(d.softwareVersion) }}</div>
-                        <span class="tag">{{ d.dataModel || '—' }}</span>
+                        <span class="fw1"><span class="fw" [title]="d.softwareVersion || ''">{{ fwCorto(d.softwareVersion) }}</span> <span class="tag">{{ d.dataModel || '—' }}</span></span>
                       </td>
                       <td class="c">
                         @if (d.hasConnReq && !d.cgnat) { <span class="cr ok" title="El NOC puede llamar al router al instante"><i class="pi pi-bolt"></i></span> }
@@ -849,7 +847,17 @@ import { NocNotify } from '../services/noc-notify';
     .ok-dot { color:#16a34a; font-weight:800; }
     .go { color:var(--mut); font-size:18px; font-weight:700; text-align:right; }
 
-    table.rt tbody td { padding:11px 14px; }
+    table.rt tbody td { padding:7px 14px; white-space:nowrap; }
+    /* Una sola linea por router: lo secundario (serie, contrato, "hace 2d", TR181) va al lado, en gris. */
+    .eq { min-width:0 !important; gap:8px !important; }
+    .eq-ic { width:24px !important; height:24px !important; border-radius:7px !important; font-size:11px !important; }
+    .eq .eq-s { margin-top:0 !important; }
+    .cl1 { display:flex; align-items:center; gap:8px; max-width:300px; }
+    .cl1 .cl-nm { min-width:0; }
+    .cl-ct { flex:none; font-size:11px; font-weight:700; color:#6b6577; background:#f3f1f6; padding:1px 7px; border-radius:6px; }
+    .es .es-s { font-weight:500; margin:0; }
+    .fw1 { display:inline-flex; align-items:center; gap:6px; }
+    .fw1 .fw { margin:0; max-width:140px; }
     table.rt thead th { padding:10px 14px; }
     table.rt th.c, table.rt td.c { text-align:center; }
     .eq { display:flex; align-items:center; gap:11px; min-width:200px; }

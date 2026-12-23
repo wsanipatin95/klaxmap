@@ -20,9 +20,11 @@ export const MONITOREO_ROUTES: Routes = [
       { path: 'equipos/:id', loadComponent: () => import('./pages/equipo-detalle').then((m) => m.EquipoDetalle) },
       { path: 'clientes', loadComponent: () => import('./pages/clientes-onu').then((m) => m.ClientesOnu) },
       { path: 'topologia', loadComponent: () => import('./pages/topologia').then((m) => m.Topologia) },
-      // Soporte General: copia del modulo legacy (sup_getPanel). La pagina NOC anterior queda en soporte-noc.
-      { path: 'soporte', loadComponent: () => import('./pages/soporte-panel').then((m) => m.SoportePanel) },
-      { path: 'soporte-noc', loadComponent: () => import('./pages/soporte').then((m) => m.Soporte) },
+      // Soporte: retirado del front (2026-12-21, pedido de Bryan). Los archivos quedan
+      // (pages/soporte-panel.ts y pages/soporte.ts); para volver a activarlo basta con
+      // descomentar estas dos lineas y el item del menu en sidebar.component.ts.
+      // { path: 'soporte', loadComponent: () => import('./pages/soporte-panel').then((m) => m.SoportePanel) },
+      // { path: 'soporte-noc', loadComponent: () => import('./pages/soporte').then((m) => m.Soporte) },
       { path: 'salud-gpon', loadComponent: () => import('./pages/panel-noc').then((m) => m.PanelNoc) },
       { path: 'panel-noc', pathMatch: 'full', redirectTo: 'salud-gpon' },
       { path: 'alertas', loadComponent: () => import('./pages/alertas').then((m) => m.Alertas) },

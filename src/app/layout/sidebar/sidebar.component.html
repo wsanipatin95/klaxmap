@@ -1,5 +1,11 @@
 <!-- Sidebar Container -->
 <aside class="sidebar" [class.sidebar-collapsed]="isCollapsed()" [class.sidebar-mobile-visible]="isMobileVisible()">
+  @if (!expandido()) {
+  <div class="sidebar-head">
+    <button type="button" class="sidebar-hamb" (click)="alternarMenu()" aria-label="Menú"><i class="pi pi-bars"></i></button>
+    @if (!isCollapsed()) { <span class="sidebar-logo"><span class="sidebar-logo-k">K</span>KLAX</span> }
+  </div>
+  }
   <!-- Sidebar Content -->
   <div class="sidebar-content">
     <!-- Menu Items -->
@@ -79,4 +85,21 @@
       </ul>
     </nav>
   </div>
+
+  <!-- Cuenta: va APARTE de los modulos, pegada al fondo. No es una pantalla mas del menu. -->
+  @if (!expandido()) {
+  <div class="sidebar-cuenta" [class.mini]="isCollapsed()">
+    @if (isCollapsed()) {
+      <button type="button" class="cuenta-avatar" (click)="menuUsuario.toggle($event)" [title]="userName()">{{ inicial() }}</button>
+    } @else {
+      <div class="cuenta-card">
+        <span class="cuenta-avatar">{{ inicial() }}</span>
+        <div class="cuenta-txt"><b>{{ userName() }}</b><small>Sesión activa</small></div>
+        <button type="button" class="cuenta-ic" (click)="sidebarService.abrirNotificaciones()" title="Notificaciones"><i class="pi pi-bell"></i></button>
+        <button type="button" class="cuenta-ic salir" (click)="salir()" title="Cerrar sesión"><i class="pi pi-sign-out"></i></button>
+      </div>
+    }
+    <p-menu #menuUsuario [model]="menuCuenta()" [popup]="true" appendTo="body" />
+  </div>
+  }
 </aside>

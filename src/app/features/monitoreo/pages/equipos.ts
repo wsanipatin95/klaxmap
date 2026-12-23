@@ -332,6 +332,7 @@ export class Equipos implements OnDestroy {
   sucursales = signal<Sucursal[]>([]);
 
   constructor() {
+    this.restaurarVista();
     this.load();
     this.api.sucursales().subscribe((s) => this.sucursales.set(s || []));
     // Atajo desde la Topologia: /equipos?nuevo=1&sucursal=ID abre el alta con la sucursal puesta.
@@ -390,11 +391,22 @@ export class Equipos implements OnDestroy {
     this.f.vendor = m.marca;
   }
 
-  ngOnDestroy(): void { clearInterval(this.timer); }
+  ngOnDestroy(): void {
+    // Si se salio por open() ya se guardo con la altura correcta; aca el router ya pudo mover el scroll.
+    if (Date.now() - this.guardadoEn > 2000) this.guardarVista();
+    clearInterval(this.timer);
+  }
 
   load() {
     this.api.devices().subscribe({
-      next: (d) => { this.devices.set(d); this.loaded.set(true); },
+      next: (d) => {
+        this.devices.set(d); this.loaded.set(true);
+        // Primera carga al volver de una ficha: vuelve a la misma altura de la lista.
+        if (this.scrollPendiente != null) {
+          const y = this.scrollPendiente; this.scrollPendiente = null;
+          setTimeout(() => (document.scrollingElement || document.documentElement).scrollTo({ top: y }));
+        }
+      },
       error: () => this.loaded.set(true),
     });
   }
@@ -462,7 +474,35 @@ export class Equipos implements OnDestroy {
     return '<span class="badge b-maint">UNKNOWN</span>';
   }
 
-  open(d: Device) { this.router.navigate(['/app/monitoreo/equipos', d.id]); }
+  open(d: Device) { this.guardarVista(); this.router.navigate(['/app/monitoreo/equipos', d.id]); }
+
+  /**
+   * Al abrir una ficha y volver, la lista queda como estaba: mismo filtro (Borde, OLT…),
+   * misma busqueda, mismo orden y misma altura. Se guarda en sessionStorage: dura mientras
+   * la pestana del navegador este abierta y no se mezcla con otras pestanas.
+   */
+  private static VISTA = 'noc_equipos_vista';
+  private scrollPendiente: number | null = null;
+  private guardadoEn = 0;
+  private guardarVista() {
+    this.guardadoEn = Date.now();
+    try {
+      sessionStorage.setItem(Equipos.VISTA, JSON.stringify({
+        filter: this.filter(), q: this.q, sk: this.sort.key(), sd: this.sort.dir(),
+        y: (document.scrollingElement || document.documentElement).scrollTop,
+      }));
+    } catch { /* sin almacenamiento: la lista arranca en "Todos", como antes */ }
+  }
+  private restaurarVista() {
+    try {
+      const v = JSON.parse(sessionStorage.getItem(Equipos.VISTA) || 'null');
+      if (!v) return;
+      if (['all', 'core', 'borde', 'olt', 'energia', 'down'].includes(v.filter)) this.filter.set(v.filter);
+      if (typeof v.q === 'string') this.q = v.q;
+      if (v.sk) { this.sort.key.set(v.sk); this.sort.dir.set(v.sd === -1 ? -1 : 1); }
+      if (typeof v.y === 'number' && v.y > 0) this.scrollPendiente = v.y;
+    } catch { /* dato viejo o ilegible: se ignora */ }
+  }
 
   /** Abre el mismo modal del alta, precargado. El id en 'f' marca que es edición. */
   editar(d: Device) {

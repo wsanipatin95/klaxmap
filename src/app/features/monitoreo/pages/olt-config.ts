@@ -3,6 +3,8 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { NocApi, OnuRow, ZteOltRow } from '../services/noc-api';
 import { NocNotify } from '../services/noc-notify';
+import { ConfirmarService } from '../../../core/feedback/confirmar.service';
+import { FeedbackRegistro } from '../../../core/feedback/feedback-registro';
 
 /**
  * Configurar OLT = módulo de la OLT en general (2026-11-16).
@@ -17,7 +19,7 @@ import { NocNotify } from '../services/noc-notify';
  * usan desde Omni y el legacy con GET /api/olt-config/botonera/{onuId}. La versión de esta
  * pantalla con la botonera del cliente quedó en olt-config.ts.bak_cliente como referencia.
  */
-type Tab = 'puertos' | 'tarjetas' | 'red' | 'sistema' | 'singuardar' | 'historial';
+type Tab = 'puertos' | 'planes' | 'tarjetas' | 'red' | 'sistema' | 'singuardar' | 'usuarios' | 'sesiones' | 'historial';
 
 interface PuertoFila {
   nombre: string; shelf: number; slot: number; port: number;
@@ -31,21 +33,6 @@ interface PuertoFila {
   imports: [FormsModule, RouterLink],
   template: `
   <div class="oc">
-    <!-- ENCABEZADO -->
-    <header class="oc-head">
-      <div>
-        <h1><i class="pi pi-server"></i> Configurar OLT</h1>
-        <p>Estado por SNMP y configuración de la OLT con botones, sin entrar por consola.</p>
-      </div>
-      <button type="button" class="oc-switch" [class.on]="writeEnabled()" (click)="toggleWrite()"
-              title="Habilita las acciones que cambian algo en la OLT. Se apaga solo tras unos minutos sin uso.">
-        <span class="knob"></span>
-        <span class="lbl">
-          <b>Envío a la OLT</b>
-          <small>{{ writeEnabled() ? 'Encendido · las acciones se pueden enviar' : 'Apagado · solo consulta' }}</small>
-        </span>
-      </button>
-    </header>
 
     @if (estado() && estado().puedeOperar === false) {
       <div class="oc-alert"><i class="pi pi-lock"></i>
@@ -55,6 +42,7 @@ interface PuertoFila {
 
     <!-- OLT -->
     <div class="oc-bar">
+      <h1 class="oc-tit"><i class="pi pi-server"></i> Configurar OLT</h1>
       <div class="oc-field oc-olt">
         <i class="pi pi-server"></i>
         <select [ngModel]="oltId()" (ngModelChange)="elegirOlt($event)">
@@ -77,6 +65,14 @@ interface PuertoFila {
           <i class="pi pi-refresh" [class.oc-spin]="cargando()"></i> Leer ahora
         </button>
       }
+      <button type="button" class="oc-switch" [class.on]="writeEnabled()" (click)="toggleWrite()"
+              title="Habilita las acciones que cambian algo en la OLT. Se apaga solo tras unos minutos sin uso.">
+        <span class="knob"></span>
+        <span class="lbl">
+          <b>Envío a la OLT</b>
+          <small>{{ writeEnabled() ? 'Encendido · las acciones se pueden enviar' : 'Apagado · solo consulta' }}</small>
+        </span>
+      </button>
     </div>
 
     @if (!olt()) {
@@ -88,15 +84,14 @@ interface PuertoFila {
     } @else {
       @if (viejo(olt()!.lastSnmpAt)) {
         <div class="oc-stale"><i class="pi pi-exclamation-circle"></i>
-          <span><b>El NOC no logra leer esta OLT por SNMP</b> desde {{ hace(olt()!.lastSnmpAt) }}. Los números de abajo son de la última lectura buena.
-            Revisa que la OLT esté en línea y que el NOC le llegue.</span>
+          <span><b>Sin lectura SNMP desde {{ hace(olt()!.lastSnmpAt) }}.</b> Los números son de la última lectura buena.</span>
         </div>
       }
 
       <!-- PESTAÑAS -->
       <nav class="oc-tabs">
         @for (t of tabs; track t.id) {
-          <button type="button" [class.on]="tab()===t.id" (click)="tab.set(t.id)">
+          <button type="button" [class.on]="tab()===t.id" (click)="irTab(t.id)">
             <i [class]="'pi ' + t.icono"></i> {{ t.label }}
             @if (t.id === 'puertos') { <em>{{ puertos().length }}</em> }
             @if (t.id === 'tarjetas' && tarjetasLista().length) { <em>{{ tarjetasLista().length }}</em> }
@@ -117,19 +112,37 @@ interface PuertoFila {
               }
             </div>
           </header>
-          <div class="oc-cards">
-            @for (p of puertosVisibles(); track p.nombre) {
-              <div class="oc-tcard">
-                <div class="t-top">
-                  <span class="t-slot mono">{{ p.nombre }}</span>
-                  <span class="t-kind">Puerto PON</span>
+          <div class="pp-cuerpo">
+            @for (g of gruposPuertos(); track g.slot) {
+              <div class="pp-slot">
+                <div class="pp-sh">
+                  <b>Slot {{ g.slot }}</b>
+                  <span>{{ g.puertos.length }} puertos</span><i>·</i>
+                  <span>{{ g.total }} clientes</span><i>·</i>
+                  <span class="on">{{ g.enLinea }} en línea</span>
+                  @if (g.total - g.enLinea > 0) { <i>·</i><span class="off">{{ g.total - g.enLinea }} fuera</span> }
                 </div>
-                <div class="t-cli">{{ p.total ? p.total + ' clientes · ' + p.enLinea + ' en línea' : 'Sin clientes' }}</div>
-                <div class="p-btns">
-                  @for (b of botonesPuerto(); track b.accion) {
-                    <button type="button" class="oc-btn ghost sm" (click)="abrir(b, p)">
-                      <i [class]="'pi ' + icono(b.accion)"></i> {{ corto(b.accion) }}
-                    </button>
+                <div class="pp-grid">
+                  @for (p of g.puertos; track p.nombre) {
+                    <div class="pp" [class.vacio]="!p.total" [class.alerta]="p.total && (p.total - p.enLinea) / p.total >= 0.3">
+                      <div class="pp-l1">
+                        <b class="mono">{{ p.nombre }}</b>
+                        <span class="pp-acc">
+                          @for (b of botonesPuerto(); track b.accion) {
+                            <button type="button" [class]="'pp-ib ' + b.danger" (click)="abrir(b, p)" [title]="corto(b.accion) + ' el puerto ' + p.nombre">
+                              <i [class]="'pi ' + icono(b.accion)"></i></button>
+                          }
+                        </span>
+                      </div>
+                      @if (p.total) {
+                        <div class="pp-l2"><b>{{ p.enLinea }}</b><small>/ {{ p.total }} en línea</small>
+                          @if (p.los) { <em class="pp-los" title="Sin señal (LOS)">{{ p.los }} LOS</em> }</div>
+                        <div class="pp-bar"><i [style.width.%]="(p.enLinea / p.total) * 100"></i></div>
+                      } @else {
+                        <div class="pp-l2"><small>Sin clientes</small></div>
+                        <div class="pp-bar"></div>
+                      }
+                    </div>
                   }
                 </div>
               </div>
@@ -151,20 +164,24 @@ interface PuertoFila {
             </button>
           </header>
           @if (tarjetasMsg()) { <div class="oc-stale inner"><i class="pi pi-info-circle"></i><span>{{ tarjetasMsg() }}</span></div> }
-          <div class="oc-cards">
+          <div class="tj">
+            <div class="tj-f tj-th"><span>Slot</span><span>Tipo</span><span>Temperatura</span><span>Clientes</span><span></span></div>
             @for (t of tarjetasLista(); track t.slot) {
-              <div class="oc-tcard">
-                <div class="t-top">
-                  <span class="t-slot">Slot {{ t.slot }}</span>
-                  <span class="t-kind">{{ t.pon ? 'GPON · ' + t.pon + ' puertos' : 'Control / uplink' }}</span>
-                </div>
-                <div class="t-temp" [class]="'t-temp ' + claseTemp(t.temp)">{{ t.temp ?? '—' }}<em>°C</em></div>
-                <div class="t-cli">{{ t.clientes ? t.clientes + ' clientes · ' + t.enLinea + ' en línea' : 'Sin clientes' }}</div>
-                @if (botonTarjeta(); as b) {
-                  <button type="button" class="oc-btn ghost sm full" (click)="abrir(b, null, t.slot)">
-                    <i [class]="'pi ' + icono(b.accion)"></i> Reiniciar tarjeta
-                  </button>
-                }
+              <div class="tj-f">
+                <b>Slot {{ t.slot }}</b>
+                <span class="mut">{{ t.pon ? 'GPON · ' + t.pon + ' puertos' : 'Control / uplink' }}</span>
+                <span><em [class]="'tj-temp ' + claseTemp(t.temp)">{{ t.temp ?? '—' }}<small>°C</small></em></span>
+                <span class="tj-cli">
+                  @if (t.clientes) {
+                    <b>{{ t.enLinea }}</b><small>/ {{ t.clientes }} en línea</small>
+                    <span class="pp-bar" style="width:110px"><i [style.width.%]="(t.enLinea / t.clientes) * 100"></i></span>
+                  } @else { <small class="mut">Sin clientes</small> }
+                </span>
+                <span style="text-align:right">
+                  @if (botonTarjeta(); as b) {
+                    <button type="button" class="oc-btn ghost sm" (click)="abrir(b, null, t.slot)"><i [class]="'pi ' + icono(b.accion)"></i> Reiniciar</button>
+                  }
+                </span>
               </div>
             } @empty {
               <div class="oc-none">{{ leyendoTarjetas() ? 'Leyendo tarjetas…' : 'Sin datos de tarjetas.' }}</div>
@@ -278,6 +295,273 @@ interface PuertoFila {
         </section>
       }
 
+      <!-- ===================== PLANES (profile traffic NNN-MBPS) ===================== -->
+      @if (tab() === 'planes') {
+        <section class="oc-card">
+          <header class="oc-ch"><h2>Planes de esta OLT</h2>
+            @if (pl(); as p) { <span class="mut">{{ p.planes.length }} planes · {{ totalClientesPlanes() }} clientes</span> }
+            <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="oc-btn ghost" (click)="cargarPlanes(true)" [disabled]="plCargando()" [title]="pl()?.leidoHaceS ? 'Leído hace ' + minTxt(pl()!.leidoHaceS) + '. Vuelve a preguntar a la OLT.' : 'Vuelve a preguntar a la OLT.'"><i class="pi pi-refresh" [class.pi-spin]="plCargando()"></i> {{ plCargando() ? 'Leyendo… ' + plSeg() + ' s' : 'Leer de nuevo' }}</button>
+              <button type="button" class="oc-btn ghost" (click)="compararPlanes()" [disabled]="cmpCargando()"><i class="pi pi-table" [class.pi-spin]="cmpCargando()"></i> {{ cmpCargando() ? 'Leyendo todas…' : 'Comparar todas las OLT' }}</button>
+              <button type="button" class="oc-btn solid" (click)="nuevoPlan()"><i class="pi pi-plus"></i> Nuevo plan</button>
+            </div>
+          </header>
+          <div class="note" style="margin:12px 18px 0"><i class="pi pi-info-circle"></i>
+            <span>Un plan es la velocidad de <b>bajada</b> (<span class="mono">profile traffic NNN-MBPS</span>). La ONU lo usa en <span class="mono">gemport 1 traffic-limit downstream</span>; la subida es la del perfil general <span class="mono">GENERICO-001</span>.</span></div>
+
+          @if (plError()) { <div class="note err" style="margin:12px 18px"><i class="pi pi-exclamation-circle"></i><span>{{ plError() }}</span></div> }
+          @if (pl(); as p) {
+            @if (p.sinPerfil?.length) {
+              <div class="note warn" style="margin:12px 18px 0"><i class="pi pi-exclamation-triangle"></i>
+                <span>Hay clientes con un plan que <b>no existe</b> en la OLT:
+                  @for (x of p.sinPerfil; track x.nombre) { <b class="mono">{{ x.nombre }}</b> ({{ x.clientes }}) }</span></div>
+            }
+            <div class="oc-table tall" style="margin-top:12px">
+              <table>
+                <thead><tr><th>Plan</th><th>Perfil en la OLT</th><th>Garantizado</th><th>Máximo</th><th>Clientes</th><th style="width:220px"></th></tr></thead>
+                <tbody>
+                  @for (x of p.planes; track x.nombre) {
+                    <tr class="nohover">
+                      <td><b style="font-size:14px">{{ x.mbps }} Mbps</b></td>
+                      <td class="mono">{{ x.nombre }}</td>
+                      <td class="mono">{{ mbpsTxt(x.sir) }}</td>
+                      <td class="mono">{{ mbpsTxt(x.pir) }}</td>
+                      <td>@if (x.clientes) { <b>{{ x.clientes }}</b> } @else { <span class="mut">ninguno</span> }</td>
+                      <td style="text-align:right;white-space:nowrap">
+                        <button type="button" class="oc-btn sm ghost" (click)="editarPlan(x)"><i class="pi pi-pencil"></i> Cambiar velocidad</button>
+                        @if (!x.clientes) { <button type="button" class="oc-btn sm ghost" style="margin-left:6px" (click)="plBorrar.set(x)" title="Borrar este plan (nadie lo usa)"><i class="pi pi-trash"></i></button> }
+                      </td>
+                    </tr>
+                  } @empty { <tr class="nohover"><td colspan="6" class="mut">La OLT no tiene planes NNN-MBPS.</td></tr> }
+                </tbody>
+              </table>
+            </div>
+            @if (p.otros?.length) {
+              <details class="pl-otros"><summary>Otros perfiles ({{ p.otros.length }}): nombres que no son del estilo NNN-MBPS. Solo se muestran.</summary>
+                <div class="oc-table"><table>
+                  <thead><tr><th>Perfil</th><th>Garantizado</th><th>Máximo</th><th>Clientes</th></tr></thead>
+                  <tbody>@for (x of p.otros; track x.nombre) {
+                    <tr class="nohover"><td class="mono">{{ x.nombre }}</td><td class="mono">{{ mbpsTxt(x.sir) }}</td><td class="mono">{{ mbpsTxt(x.pir) }}</td><td>{{ x.clientes || '—' }}</td></tr>
+                  }</tbody></table></div>
+              </details>
+            }
+          } @else if (!plError()) {
+            @if (plCargando()) {
+              <div class="pl-espera">
+                <i class="pi pi-spin pi-spinner"></i>
+                <div>
+                  <b>Leyendo los planes de la OLT… {{ plSeg() }} s</b>
+                  <span>La OLT arma su configuración completa para buscar los planes y los clientes que los usan.
+                    En una OLT grande tarda 1 a 3 minutos. Después queda guardado 10 min y abre al instante.</span>
+                  <div class="pl-bar"><i [style.width.%]="plSeg() >= 180 ? 100 : (plSeg() / 180) * 100"></i></div>
+                </div>
+              </div>
+            } @else {
+              <div class="mut" style="padding:20px 18px">Elija la OLT arriba.</div>
+            }
+          }
+
+          <!-- Comparacion entre OLT -->
+          @if (cmp(); as c) {
+            <div class="pl-cmp">
+              <header class="oc-ch"><h2>Planes en todas las OLT</h2><span class="mut">✓ = lo tiene (clientes que lo usan) · — = falta</span>
+                <button type="button" class="oc-x" style="margin-left:auto" (click)="cmp.set(null)"><i class="pi pi-times"></i></button></header>
+              <div class="oc-table tall"><table>
+                <thead><tr><th>Plan</th>@for (o of c.olts; track o.id) { <th class="pl-col" [title]="o.nombre">{{ oltCorta(o.nombre) }}</th> }<th></th></tr></thead>
+                <tbody>
+                  @for (f of c.filas; track f.nombre) {
+                    <tr class="nohover">
+                      <td><b>{{ f.mbps }} Mbps</b> <span class="mono mut">{{ f.nombre }}</span></td>
+                      @for (o of c.olts; track o.id) {
+                        <td class="pl-col">
+                          @if (!o.ok) { <span class="mut" [title]="o.error">?</span> }
+                          @else if (f.en[o.id]) { <span class="pl-si" [title]="'sir ' + f.en[o.id].sir + ' · pir ' + f.en[o.id].pir">✓ <small>{{ f.en[o.id].clientes || '' }}</small></span> }
+                          @else { <span class="pl-no">—</span> }
+                        </td>
+                      }
+                      <td style="text-align:right">@if (f.faltan.length) { <button type="button" class="oc-btn sm ghost" (click)="crearEnFaltantes(f)"><i class="pi pi-plus"></i> Crear en {{ f.faltan.length }}</button> }</td>
+                    </tr>
+                  }
+                </tbody></table></div>
+            </div>
+          }
+        </section>
+      }
+
+      <!-- ===================== SESIONES (show users) ===================== -->
+      @if (tab() === 'sesiones') {
+        <section class="oc-card">
+          <header class="us-head">
+            <div class="us-tit"><h2>Conectados a la OLT ahora</h2>
+              @if (ses(); as x) { <span class="us-cnt">{{ x.sesiones.length }}</span> }</div>
+            <button type="button" class="oc-btn" style="margin-left:auto" (click)="cargarSesiones()" [disabled]="sesCargando()">
+              <i class="pi pi-refresh" [class.pi-spin]="sesCargando()"></i> {{ sesCargando() ? 'Leyendo…' : 'Leer de nuevo' }}</button>
+          </header>
+          @if (sesError()) {
+            <div class="oc-alert" style="margin:14px 18px"><i class="pi pi-exclamation-circle"></i><span>{{ sesError() }}</span></div>
+          } @else if (ses(); as x) {
+            @if (colgadas() > 0) {
+              <div class="us-strip warn"><i class="pi pi-exclamation-triangle"></i>
+                <span><b>{{ colgadas() }} sesión(es) llevan más de 15 min sin uso</b> y ocupan una línea de la OLT. Se cierran solas cuando la OLT tenga su tiempo de cierre por inactividad.</span></div>
+            }
+            <div class="us-tabla">
+              <div class="ss-fila us-th"><span>Línea</span><span>Usuario</span><span>Sin teclear</span><span>Desde</span><span>Qué es</span></div>
+              @for (r of x.sesiones; track r.linea) {
+                <div class="ss-fila" [class.vieja]="r.idleSeg > 900 && !r.yo">
+                  <span class="mono">{{ r.linea }}</span>
+                  <span>@if (r.usuario) { <b class="mono">{{ r.usuario }}</b> } @else { <em class="us-tag mal">sin usuario</em> }</span>
+                  <span class="mono" [class.rojo]="r.idleSeg > 900 && !r.yo">{{ r.idle }}</span>
+                  <span class="mono mut">{{ r.cliente || '—' }}</span>
+                  <span>
+                    @if (r.yo) { <em class="us-tag mon"><i class="pi pi-eye"></i> Esta lectura del NOC</em> }
+                    @else if (!r.usuario) { <span class="mut">Conexión que no terminó de entrar</span> }
+                    @else if (r.terminal) { <em class="us-tag ter"><i class="pi pi-desktop"></i> Terminal del NOC</em> }
+                    @else if (r.monitoreo) { <em class="us-tag mon"><i class="pi pi-chart-line"></i> Monitoreo del NOC</em> }
+                    @else { <span class="mut">Persona por CLI</span> }
+                  </span>
+                </div>
+              } @empty {
+                <div class="us-vacio">No se reconocieron sesiones en lo que contestó la OLT.
+                  @if (x.crudo) { <pre class="us-crudo">{{ x.crudo }}</pre> }</div>
+              }
+            </div>
+          } @else {
+            <div class="mut" style="padding:20px 18px">{{ sesCargando() ? 'Leyendo quién está conectado (show users)…' : 'Elija la OLT arriba.' }}</div>
+          }
+        </section>
+      }
+
+      <!-- ===================== USUARIOS DE LA OLT ===================== -->
+      @if (tab() === 'usuarios') {
+        <section class="oc-card">
+          <header class="us-head">
+            <div class="us-tit">
+              <h2>Usuarios de esta OLT</h2>
+              @if (usu(); as u) { <span class="us-cnt">{{ u.usuarios?.length || 0 }}</span> }
+            </div>
+            @if (usu()?.usuarios?.length) {
+              <div class="us-chips">
+                <button type="button" [class.on]="usuNivel() === null" (click)="usuNivel.set(null)">Todos</button>
+                @for (n of usuNiveles(); track n.nivel) {
+                  <button type="button" [class.on]="usuNivel() === n.nivel" (click)="usuNivel.set(usuNivel() === n.nivel ? null : n.nivel)">Nivel {{ n.nivel }} <em>{{ n.cant }}</em></button>
+                }
+              </div>
+              <label class="us-buscar"><i class="pi pi-search"></i><input [ngModel]="usuQ()" (ngModelChange)="usuQ.set($event)" placeholder="Buscar usuario" /></label>
+            }
+            <button type="button" class="oc-btn" (click)="cargarUsuarios()" [disabled]="usuCargando()">
+              <i class="pi pi-refresh" [class.pi-spin]="usuCargando()"></i> {{ usuCargando() ? 'Leyendo…' : 'Leer de nuevo' }}</button>
+          </header>
+          @if (usu(); as u) {
+            <div class="us-strip" [class.ok]="u.terminalExiste" [class.warn]="!u.terminalExiste">
+              <i class="pi" [class.pi-check-circle]="u.terminalExiste" [class.pi-info-circle]="!u.terminalExiste"></i>
+              @if (!u.usuarioTerminal) {
+                <span><b>Terminal sin usuario propio.</b> Mientras tanto entra con <code>{{ u.usuarioMonitoreo }}</code> (el del monitoreo).</span>
+                <a class="us-link" routerLink="/app/monitoreo/configuracion" [queryParams]="{ tab: 'oltterm' }">Ponerlo en Configuración <i class="pi pi-arrow-right"></i></a>
+              } @else if (u.terminalExiste) {
+                <span><b>Terminal lista:</b> las personas entran con <code>{{ u.usuarioTerminal }}</code>; el monitoreo sigue con <code>{{ u.usuarioMonitoreo }}</code>.</span>
+              } @else {
+                <span><b>Falta crear <code>{{ u.usuarioTerminal }}</code> en esta OLT.</b> Se crea con la clave de Configuración, nivel 15.</span>
+              }
+              @if (u.usuarioTerminal && u.claveTerminalGuardada) {
+                <button type="button" class="oc-btn solid sm us-acc" (click)="usuConfirmar.set(true)" [disabled]="usuEnviando()">
+                  <i class="pi" [class.pi-user-plus]="!u.terminalExiste" [class.pi-key]="u.terminalExiste"></i> {{ u.terminalExiste ? 'Actualizar clave' : 'Crear usuario' }}</button>
+              }
+            </div>
+            @if (usuConfirmar()) {
+              <div class="us-conf">
+                <p>Se va a enviar a <b>{{ olt()?.name }}</b>:</p>
+                <pre>configure terminal
+username {{ u.usuarioTerminal }} password ******** privilege 15
+end{{ '\n' }}write</pre>
+                @if (!u.escrituraAbierta || !writeEnabled()) { <p class="warn"><i class="pi pi-exclamation-triangle"></i> Encienda primero el <b>Envío a la OLT</b> (arriba a la derecha).</p> }
+                <div style="display:flex;gap:8px;justify-content:flex-end">
+                  <button type="button" class="oc-btn" (click)="usuConfirmar.set(false)">Cancelar</button>
+                  <button type="button" class="oc-btn solid" (click)="crearUsuarioTerminal()" [disabled]="usuEnviando() || !writeEnabled()">
+                    <i class="pi" [class.pi-send]="!usuEnviando()" [class.pi-spinner]="usuEnviando()" [class.pi-spin]="usuEnviando()"></i> Enviar a la OLT</button>
+                </div>
+              </div>
+            }
+            @if (usuBorrando() || usuEnviando()) {
+              <div class="ur va">
+                <div class="ur-h">
+                  <i class="pi pi-spin pi-spinner"></i>
+                  <b>{{ usuBorrando() ? 'Borrando ' + usuBorrando() + ' de la OLT…' : 'Creando ' + u.usuarioTerminal + ' en la OLT…' }}</b>
+                </div>
+                <p class="ur-txt">Enviando los comandos y comprobando con <code>show username</code>. Tarda unos segundos; no cierre la pantalla.</p>
+              </div>
+            }
+            @if (usuRes(); as r) {
+              <div class="ur" [class.ok]="r.ok && r.verificado !== false" [class.mal]="!r.ok || r.verificado === false">
+                <div class="ur-h">
+                  <i class="pi" [class.pi-check-circle]="r.ok && r.verificado !== false" [class.pi-times-circle]="!r.ok || r.verificado === false"></i>
+                  <b>@if (r.accion === 'borrar') { {{ !r.ok ? 'No se pudo borrar ' + r.usuario : r.verificado === false ? 'Se envió, pero ' + r.usuario + ' sigue en la OLT' : 'Usuario ' + r.usuario + ' borrado de la OLT' }} }
+                     @else { {{ !r.ok ? 'La OLT no lo aceptó' : r.verificado === false ? 'Se envió, pero el usuario no aparece en la OLT' : 'Usuario creado en la OLT' }} }</b>
+                  <button type="button" class="ur-x" (click)="usuRes.set(null)" title="Cerrar"><i class="pi pi-times"></i></button>
+                </div>
+                @if (r.error) { <p class="ur-err">{{ r.error }}</p> }
+                @if (r.pasos?.length) {
+                  <ol class="ur-pasos">
+                    @for (p of r.pasos; track $index) {
+                      <li [class.no]="!p.ok">
+                        <i class="pi" [class.pi-check]="p.ok" [class.pi-times]="!p.ok"></i>
+                        <code>{{ p.cmd }}</code>
+                        @if (p.msg) { <span>{{ p.msg }}</span> }
+                      </li>
+                    }
+                  </ol>
+                }
+                @if (r.ok && r.guardado) { <small class="ur-pie">Guardado: {{ r.guardado }}.</small> }
+              </div>
+            }
+            @if (u.usuarios?.length) {
+              <div class="us-tabla">
+                <div class="us-fila us-th"><span>Usuario</span><span>Nivel de acceso</span><span>Uso</span><span></span></div>
+                @for (x of usuLista(); track x.usuario) {
+                  <div class="us-fila" [title]="x.linea">
+                    <span class="us-nom">
+                      <i class="us-av" [attr.data-n]="nivelClase(x.privilegio)">{{ (x.usuario || '?').charAt(0).toUpperCase() }}</i>
+                      <b>{{ x.usuario }}</b>
+                    </span>
+                    <span class="us-niv">
+                      <span class="us-bar"><i [style.width.%]="((+x.privilegio || 0) / 15) * 100" [attr.data-n]="nivelClase(x.privilegio)"></i></span>
+                      <b>{{ x.privilegio ?? '—' }}</b><small>/ 15</small>
+                    </span>
+                    <span>
+                      @if (x.usuario === u.usuarioMonitoreo) { <em class="us-tag mon"><i class="pi pi-chart-line"></i> Monitoreo del NOC</em> }
+                      @else if (x.usuario === u.usuarioTerminal) { <em class="us-tag ter"><i class="pi pi-desktop"></i> Terminal (Equipos y Omni)</em> }
+                      @else { <span class="mut">—</span> }
+                    </span>
+                    <span class="us-acc">
+                      @if (x.usuario === u.usuarioMonitoreo) {
+                        <i class="pi pi-lock us-lock" title="Es el usuario del monitoreo: no se puede borrar desde aquí."></i>
+                      } @else {
+                        <button type="button" class="us-del" (click)="borrarUsuario(x)" [disabled]="usuBorrando() === x.usuario"
+                                [title]="'Borrar ' + x.usuario + ' de esta OLT'">
+                          <i class="pi" [class.pi-trash]="usuBorrando() !== x.usuario" [class.pi-spinner]="usuBorrando() === x.usuario" [class.pi-spin]="usuBorrando() === x.usuario"></i></button>
+                      }
+                    </span>
+                  </div>
+                } @empty {
+                  <div class="us-vacio">Ningún usuario coincide con el filtro.</div>
+                }
+              </div>
+            } @else {
+              <div class="us-vacio">
+                No se reconoció ningún usuario en lo que contestó la OLT.
+                @if (u.crudo !== undefined) {
+                  <div style="margin-top:8px">Comando: <code>{{ u.comando }}</code> · respuesta (claves tapadas):</div>
+                  <pre class="us-crudo">{{ u.crudo || '(la OLT no devolvió nada)' }}</pre>
+                }
+              </div>
+            }
+          } @else if (usuError()) {
+            <div class="oc-alert" style="margin:14px 18px"><i class="pi pi-exclamation-circle"></i><span>{{ usuError() }}</span></div>
+          } @else {
+            <div class="mut" style="padding:20px 18px">{{ usuCargando() ? 'Leyendo los usuarios de la OLT…' : 'Elija la OLT arriba.' }}</div>
+          }
+        </section>
+      }
+
       <!-- ===================== HISTORIAL ===================== -->
       @if (tab() === 'historial') {
         <section class="oc-card">
@@ -304,6 +588,112 @@ interface PuertoFila {
           </div>
         </section>
       }
+    }
+
+    <!-- ===================== DIÁLOGO: CREAR / CAMBIAR PLAN ===================== -->
+    @if (plForm(); as f) {
+      <div class="oc-overlay" (click)="plForm.set(null)">
+        <div class="pd" (click)="$event.stopPropagation()">
+          <header class="pd-h">
+            <span class="pd-ic"><i class="pi pi-gauge"></i></span>
+            <div class="pd-t"><b>{{ f.editar ? 'Cambiar velocidad del plan' : 'Nuevo plan' }}</b>
+              <small>Se crea el perfil <code>{{ plNombre(f.mbps) }}</code> de bajada</small></div>
+            <button type="button" class="pd-x" (click)="plForm.set(null)" aria-label="Cerrar"><i class="pi pi-times"></i></button>
+          </header>
+
+          @if (!plRes()) {
+            <div class="pd-b">
+              <div class="pd-campos">
+                <div class="pd-c">
+                  <span>Velocidad del plan
+                    <i class="pd-q" tabindex="0" [attr.data-tip]="'La velocidad de bajada del cliente. El perfil se llama ' + plNombre(f.mbps) + '.'">?</i></span>
+                  <div class="pd-in"><input type="number" min="1" max="10000" [(ngModel)]="f.mbps" (ngModelChange)="sugerir(f)" [readonly]="f.editar"><em>Mbps</em></div>
+                </div>
+                <div class="pd-c">
+                  <span>Garantizado (sir)
+                    <i class="pd-q" tabindex="0" [attr.data-tip]="'Lo mínimo que la OLT le asegura: ' + mbpsTxt(f.sir) + '. Se sugiere Mbps × 1024. Puede cambiarlo.'">?</i></span>
+                  <div class="pd-in"><input type="number" [(ngModel)]="f.sir"><em>kbps</em></div>
+                </div>
+                <div class="pd-c">
+                  <span>Máximo (pir)
+                    <i class="pd-q" tabindex="0" [attr.data-tip]="'Lo más que puede llegar: ' + mbpsTxt(f.pir) + '. Se sugiere (Mbps + 10) × 1024. Puede cambiarlo.'">?</i></span>
+                  <div class="pd-in"><input type="number" [(ngModel)]="f.pir"><em>kbps</em></div>
+                </div>
+              </div>
+              @if (!f.editar && planExiste(f.mbps); as ya) {
+                <p class="pd-aviso"><i class="pi pi-exclamation-triangle"></i> <b>{{ ya }}</b> ya existe en esta OLT: si la marca, se le cambia la velocidad.</p>
+              }
+
+              <div class="pd-olts">
+                <div class="pd-olts-h">
+                  <b>¿En qué OLT?</b><span>{{ f.olts.size }} de {{ olts().length }}</span>
+                  <button type="button" class="pd-link" (click)="marcarTodas(f, true)">Todas</button>
+                  <button type="button" class="pd-link" (click)="marcarTodas(f, false)">Ninguna</button>
+                </div>
+                <div class="pd-olts-l">
+                  @for (o of olts(); track o.id) {
+                    <button type="button" class="pd-olt" [class.on]="f.olts.has(o.id)" (click)="alternar(f, o.id)">
+                      <i class="pi" [class.pi-check-square]="f.olts.has(o.id)" [class.pi-stop]="!f.olts.has(o.id)"></i>{{ oltCorta(o.name) }}
+                    </button>
+                  }
+                </div>
+              </div>
+
+              <details class="pd-cmds"><summary>Ver los comandos que se envían</summary>
+                <pre>configure terminal
+gpon
+profile traffic {{ plNombre(f.mbps) }} sir {{ f.sir }} pir {{ f.pir }}
+end</pre></details>
+
+              @if (plFormError()) { <p class="pd-err"><i class="pi pi-exclamation-circle"></i> {{ plFormError() }}</p> }
+              @if (!writeEnabled()) { <p class="pd-aviso"><i class="pi pi-lock"></i> Encienda primero el <b>Envío a la OLT</b> (arriba a la derecha).</p> }
+            </div>
+            <footer class="pd-f">
+              <button type="button" class="oc-btn ghost" (click)="plForm.set(null)">Cancelar</button>
+              <button type="button" class="oc-btn solid" (click)="guardarPlan(f)" [disabled]="plEnviando() || !writeEnabled() || !f.olts.size">
+                <i class="pi" [class.pi-send]="!plEnviando()" [class.pi-spinner]="plEnviando()" [class.pi-spin]="plEnviando()"></i>
+                {{ plEnviando() ? 'Enviando…' : (f.olts.size === 1 ? 'Enviar a 1 OLT' : 'Enviar a ' + f.olts.size + ' OLT') }}</button>
+            </footer>
+          } @else {
+            <div class="pd-b">
+              <div class="pd-res">
+                @for (r of plRes().olts; track r.id) {
+                  <div class="pd-r" [class.no]="!r.ok">
+                    <i class="pi" [class.pi-check-circle]="r.ok" [class.pi-times-circle]="!r.ok"></i>
+                    <b>{{ oltCorta(r.nombre) }}</b>
+                    <span>{{ r.ok ? 'Plan listo' : (r.error || 'La OLT no lo aceptó') }}</span>
+                  </div>
+                }
+              </div>
+              <p class="pd-ayuda">Guardado: {{ plRes().guardado }}.</p>
+            </div>
+            <footer class="pd-f">
+              @if (plCargando()) { <span class="pd-act"><i class="pi pi-spin pi-spinner"></i> Actualizando la lista de planes… {{ plSeg() }} s</span> }
+              <button type="button" class="oc-btn solid" (click)="plForm.set(null)">Listo</button></footer>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- ===================== DIÁLOGO: BORRAR PLAN ===================== -->
+    @if (plBorrar(); as b) {
+      <div class="oc-overlay" (click)="plBorrar.set(null)">
+        <div class="oc-dialog alta" (click)="$event.stopPropagation()">
+          <div class="cf-head"><span class="ic"><i class="pi pi-trash"></i></span>
+            <div><b>Borrar el plan {{ b.nombre }}</b><small>{{ olt()?.name }}</small></div>
+            <button type="button" class="oc-x" (click)="plBorrar.set(null)"><i class="pi pi-times"></i></button></div>
+          <div class="note"><i class="pi pi-info-circle"></i><span>Ningún cliente lo usa. Antes de enviar, el NOC lo vuelve a comprobar en la OLT.</span></div>
+          <pre class="mono" style="margin:0">configure terminal
+gpon
+no profile traffic {{ b.nombre }}
+end</pre>
+          @if (plFormError()) { <div class="note err"><i class="pi pi-exclamation-circle"></i><span>{{ plFormError() }}</span></div> }
+          <div style="display:flex;justify-content:flex-end;gap:8px">
+            <button type="button" class="oc-btn ghost" (click)="plBorrar.set(null)">Cancelar</button>
+            <button type="button" class="oc-btn solid" (click)="borrarPlan(b)" [disabled]="plEnviando() || !writeEnabled()">{{ plEnviando() ? 'Borrando…' : 'Borrar' }}</button>
+          </div>
+        </div>
+      </div>
     }
 
     <!-- ===================== DIÁLOGO DE LA ACCIÓN ===================== -->
@@ -463,8 +853,7 @@ interface PuertoFila {
     .bar > span { display:block; height:100%; border-radius:4px; background:#94a3b8; }
     .bar > span.rx-ok { background:var(--ok); }
 
-    .oc-table { overflow:auto; max-height:420px; }
-    .oc-table.tall { max-height:620px; }
+    .oc-table { overflow-x:clip; }
     .oc-table table { width:100%; border-collapse:collapse; font-size:12.5px; }
     .oc-table th { position:sticky; top:0; z-index:1; text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.04em;
                    color:var(--muted); font-weight:600; padding:9px 14px; background:#fafbfc; border-bottom:1px solid var(--border,#e3e6ee); white-space:nowrap; }
@@ -486,6 +875,163 @@ interface PuertoFila {
     .oc-legend i.media { color:var(--warn); } .oc-legend i.alta { color:var(--bad); } .oc-legend i.baja { color:var(--ok); }
     .badge { font-size:11px; font-weight:700; border-radius:8px; padding:3px 8px; background:#fee2e2; color:#b91c1c; }
     .badge.ok { background:#dcfce7; color:#15803d; }
+    .pl-otros { margin:12px 18px 16px; font-size:12.5px; }
+    .pl-otros summary { cursor:pointer; color:var(--muted); }
+    .pl-cmp { border-top:1px solid var(--border,#e3e6ee); margin-top:8px; }
+    .pl-col { text-align:center; white-space:nowrap; font-size:11.5px; }
+    .pl-si { color:#15803d; font-weight:700; } .pl-si small { color:var(--muted); font-weight:500; }
+    .pl-no { color:#d97706; font-weight:700; }
+    .pd { width:min(720px,100%); max-height:calc(100vh - 32px); display:flex; flex-direction:column; background:#fff; border-radius:16px; box-shadow:0 24px 60px rgba(23,10,30,.3); overflow:hidden; }
+    .pd-h { display:flex; align-items:center; gap:12px; padding:16px 18px; border-bottom:1px solid #f1edf4; }
+    .pd-ic { width:38px; height:38px; border-radius:11px; display:grid; place-items:center; background:#f3e3ee; color:#7b0061; font-size:16px; flex:none; }
+    .pd-t { display:flex; flex-direction:column; gap:2px; min-width:0; }
+    .pd-t b { font-size:15px; color:#1f1a26; }
+    .pd-t small { font-size:12px; color:#6f6879; }
+    .pd-t code, .pd-cmds pre { font-family:'JetBrains Mono',Consolas,monospace; }
+    .pd-t code { font-size:11.5px; background:#f6f3f8; border-radius:5px; padding:0 5px; color:#7b0061; }
+    .pd-x { margin-left:auto; width:32px; height:32px; border:0; background:transparent; border-radius:9px; color:#8a8296; cursor:pointer; }
+    .pd-x:hover { background:#f4f1f6; }
+    .pd-b { padding:16px 18px; overflow:auto; scrollbar-width:none; display:flex; flex-direction:column; gap:12px; }
+    .pd-b::-webkit-scrollbar { display:none; }
+    .pd-campos { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+    .pd-c { display:flex; flex-direction:column; gap:5px; font-size:12px; color:#4a4453; font-weight:600; }
+    .pd-c > span { display:flex; align-items:center; gap:6px; }
+    .pd-q { position:relative; width:16px; height:16px; border-radius:50%; display:inline-grid; place-items:center; font-style:normal; font-size:10.5px; font-weight:700; color:#8a8296; background:#f1eef4; cursor:help; outline:none; }
+    .pd-q:hover, .pd-q:focus { background:#f3e3ee; color:#7b0061; }
+    .pd-q::after { content:attr(data-tip); position:absolute; left:50%; top:22px; transform:translateX(-50%); width:230px; padding:8px 10px; border-radius:9px; background:#1f1a26; color:#f1edf4; font-size:11.5px; font-weight:500; line-height:1.45; white-space:normal; box-shadow:0 10px 24px rgba(0,0,0,.2); z-index:5; opacity:0; pointer-events:none; transition:opacity .12s; }
+    .pd-q:hover::after, .pd-q:focus::after { opacity:1; }
+    .pd-in { display:flex; align-items:center; height:38px; border:1px solid #e3dfe8; border-radius:10px; background:#fff; padding:0 10px; transition:border-color .12s, box-shadow .12s; }
+    .pd-in:focus-within { border-color:#7b0061; box-shadow:0 0 0 3px #f3e3ee; }
+    .pd-in input { flex:1; min-width:0; border:0; outline:0; font:600 14px inherit; font-family:inherit; color:#1f1a26; background:transparent; }
+    .pd-in input[readonly] { color:#8a8296; }
+    .pd-in em { font-style:normal; font-size:11.5px; color:#9a93a3; font-weight:600; }
+    .pd-ayuda { margin:0; font-size:12px; color:#6f6879; line-height:1.45; display:flex; gap:6px; }
+    .pd-ayuda i { color:#9a93a3; margin-top:2px; font-size:11px; }
+    .pd-aviso, .pd-err { margin:0; font-size:12.5px; line-height:1.45; padding:8px 11px; border-radius:9px; display:flex; gap:7px; align-items:flex-start; }
+    .pd-aviso { background:#fff8ea; color:#5c4100; border:1px solid #f4dfae; }
+    .pd-err { background:#fdecef; color:#9f1239; border:1px solid #f5c2cd; }
+    .pd-aviso i, .pd-err i { margin-top:2px; }
+    .pd-olts { border:1px solid #ece8f1; border-radius:12px; padding:10px 12px 12px; }
+    .pd-olts-h { display:flex; align-items:center; gap:10px; margin-bottom:9px; font-size:13px; }
+    .pd-olts-h span { color:#8a8296; font-size:12px; margin-right:auto; }
+    .pd-link { border:0; background:transparent; color:#7b0061; font:600 12px inherit; font-family:inherit; cursor:pointer; padding:2px 4px; }
+    .pd-link:hover { text-decoration:underline; }
+    .pd-olts-l { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+    .pd-olt { display:flex; align-items:center; gap:7px; height:32px; padding:0 9px; border:1px solid #ece8f1; border-radius:8px; background:#fff; font:600 12px inherit; font-family:'JetBrains Mono',Consolas,monospace; color:#4a4453; cursor:pointer; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+    .pd-olt i { font-size:12px; color:#b9b1c2; flex:none; }
+    .pd-olt:hover { border-color:#d9c4d3; }
+    .pd-olt.on { border-color:#7b0061; background:#fbf3f8; color:#7b0061; }
+    .pd-olt.on i { color:#7b0061; }
+    .pd-cmds summary { cursor:pointer; font-size:12px; color:#6f6879; font-weight:600; }
+    .pd-cmds pre { margin:8px 0 0; padding:10px 12px; border-radius:9px; background:#1f1a26; color:#f1edf4; font-size:12px; white-space:pre-wrap; }
+    .pd-f { display:flex; justify-content:flex-end; gap:8px; padding:12px 18px; border-top:1px solid #f1edf4; background:#fbfafc; }
+    .pd-act { margin-right:auto; display:inline-flex; align-items:center; gap:7px; font-size:12px; color:#7b0061; font-weight:600; }
+    .pd-res { display:flex; flex-direction:column; gap:6px; }
+    .pd-r { display:flex; align-items:center; gap:9px; padding:8px 11px; border-radius:9px; background:#f3fbf6; font-size:12.5px; }
+    .pd-r.no { background:#fdf2f4; }
+    .pd-r i { color:#15803d; } .pd-r.no i { color:#c0123a; }
+    .pd-r b { font-family:'JetBrains Mono',Consolas,monospace; font-size:12px; min-width:110px; }
+    .pd-r span { color:#4a4453; } .pd-r.no span { color:#9f1239; }
+    @media (max-width:640px) { .pd-campos { grid-template-columns:1fr; } .pd-olts-l { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    .pl-olts { border:1px solid var(--border,#e3e6ee); border-radius:12px; padding:10px 12px; }
+    .pl-olts-h { display:flex; align-items:center; gap:8px; margin-bottom:8px; font-size:13px; }
+    .pl-olts-h b { margin-right:auto; }
+    .pl-olts-l { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:6px 12px; font-size:12.5px; }
+    .pl-olts-l label { display:flex; align-items:center; gap:7px; cursor:pointer; }
+    .us-head { display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:12px 18px; border-bottom:1px solid var(--border,#e3e6ee); }
+    .us-tit { display:flex; align-items:center; gap:8px; }
+    .us-tit h2 { margin:0; font-size:15px; font-weight:700; }
+    .us-cnt { font-size:11.5px; font-weight:700; background:#f3e3ee; color:#7b0061; border-radius:999px; padding:1px 8px; }
+    .us-chips { display:flex; gap:6px; flex-wrap:wrap; }
+    .us-chips button { border:1px solid var(--border,#e3e6ee); background:#fff; border-radius:999px; padding:3px 10px; font:600 11.5px inherit; font-family:inherit; color:#4a4453; cursor:pointer; }
+    .us-chips button em { font-style:normal; color:#8a8296; margin-left:3px; }
+    .us-chips button.on { background:#7b0061; border-color:#7b0061; color:#fff; } .us-chips button.on em { color:#f3d9ea; }
+    .us-buscar { margin-left:auto; display:flex; align-items:center; gap:6px; border:1px solid var(--border,#e3e6ee); border-radius:8px; padding:4px 10px; background:#fff; }
+    .us-buscar i { color:#9a93a3; font-size:12px; }
+    .us-buscar input { border:0; outline:0; font:12.5px inherit; font-family:inherit; width:160px; background:transparent; }
+    .us-head > .oc-btn:last-child { margin-left:0; }
+    .us-head .us-tit + .oc-btn { margin-left:auto; }
+    .pl-espera { display:flex; gap:12px; align-items:flex-start; margin:14px 18px 16px; padding:12px 14px; border:1px solid #e6dcef; background:#fbf8fd; border-radius:12px; }
+    .pl-espera > i { color:#7b0061; font-size:18px; margin-top:1px; }
+    .pl-espera > div { flex:1; display:flex; flex-direction:column; gap:4px; }
+    .pl-espera b { font-size:13px; color:#1f1a26; }
+    .pl-espera span { font-size:12px; color:#6f6879; line-height:1.45; }
+    .pl-bar { height:5px; border-radius:999px; background:#ece6f1; overflow:hidden; margin-top:6px; }
+    .pl-bar i { display:block; height:100%; background:#7b0061; border-radius:999px; transition:width 1s linear; }
+    .ur { margin:10px 18px 6px; border-radius:12px; border:1px solid #cdeedb; background:#f5fcf8; padding:10px 14px 12px; font-size:12.5px; }
+    .ur.mal { border-color:#f5c2cd; background:#fff7f9; }
+    .ur.va { border-color:#e6dcef; background:#fbf8fd; }
+    .ur.va .ur-h > i { color:#7b0061; font-size:16px; }
+    .ur-txt { margin:6px 0 0 23px; color:#6f6879; }
+    .ur-txt code { font-family:'JetBrains Mono',Consolas,monospace; font-size:11.5px; background:#fff; border:1px solid #ece6f1; border-radius:5px; padding:0 5px; }
+    .ur-h { display:flex; align-items:center; gap:8px; }
+    .ur-h > i { font-size:15px; color:#15803d; } .ur.mal .ur-h > i { color:#c0123a; }
+    .ur-h b { font-size:13px; color:#1f1a26; }
+    .ur-x { margin-left:auto; width:26px; height:26px; border:0; background:transparent; border-radius:7px; color:#8a8296; cursor:pointer; display:grid; place-items:center; }
+    .ur-x:hover { background:#0000000d; }
+    .ur-err { margin:6px 0 0 23px; color:#9f1239; line-height:1.45; }
+    .ur-pasos { list-style:none; margin:8px 0 0 23px; padding:0; display:flex; flex-direction:column; gap:4px; }
+    .ur-pasos li { display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; }
+    .ur-pasos li > i { font-size:10px; color:#15803d; width:12px; }
+    .ur-pasos li.no > i { color:#c0123a; }
+    .ur-pasos code { font-family:'JetBrains Mono',Consolas,monospace; font-size:11.5px; background:#ffffffc0; border:1px solid #ece6f1; border-radius:6px; padding:1px 7px; color:#2a2430; }
+    .ur-pasos li span { color:#6f6879; font-size:11.5px; }
+    .ur-pasos li.no span { color:#9f1239; }
+    .ur-pie { display:block; margin:8px 0 0 23px; color:#6f6879; }
+    .us-strip { display:flex; align-items:center; gap:10px; margin:12px 18px 4px; padding:8px 12px; border-radius:10px; font-size:12.5px; }
+    .us-strip.warn { background:#fff8ea; border:1px solid #f4dfae; color:#5c4100; }
+    .us-strip.ok { background:#ecfdf3; border:1px solid #b7ebc9; color:#14532d; }
+    .us-strip > i { font-size:15px; flex:none; }
+    .us-strip > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .us-strip code, .us-vacio code { font-family:'JetBrains Mono',Consolas,monospace; font-size:11.5px; background:#ffffffa0; border-radius:4px; padding:0 4px; }
+    .us-link { margin-left:auto; flex:none; color:#7b0061; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
+    .us-link:hover { text-decoration:underline; }
+    .us-acc { margin-left:auto; flex:none; }
+    .us-link + .us-acc { margin-left:8px; }
+    .us-tabla { padding:6px 0 4px; }
+    .ss-fila { display:grid; grid-template-columns:110px minmax(140px,1fr) 110px minmax(130px,1fr) minmax(200px,1.3fr); align-items:center; gap:14px; padding:9px 18px; border-bottom:1px solid #f1f3f7; font-size:12.5px; }
+    .ss-fila:last-child { border-bottom:0; }
+    .ss-fila.vieja { background:#fffaf0; }
+    .ss-fila .rojo { color:#c0123a; font-weight:700; }
+    .us-tag.mal { background:#fdecef; color:#c0123a; }
+    .us-acc { text-align:right; }
+    .us-del { width:30px; height:30px; border:0; border-radius:8px; background:transparent; color:#a39aab; cursor:pointer; display:inline-grid; place-items:center; }
+    .us-del:hover:not(:disabled) { background:#fdecef; color:#c0123a; }
+    .us-del:disabled { cursor:default; }
+    .us-lock { color:#c9c3cf; font-size:12px; margin-right:9px; }
+    .us-fila { display:grid; grid-template-columns:minmax(220px,1.1fr) minmax(220px,1fr) minmax(200px,1fr) 44px; align-items:center; gap:16px; padding:9px 18px; border-bottom:1px solid #f1f3f7; font-size:13px; }
+    .us-fila:last-child { border-bottom:0; }
+    .us-fila:not(.us-th):hover { background:#fbf8fb; }
+    .us-th { font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:#8a8296; font-weight:600; padding-top:6px; padding-bottom:6px; border-bottom:1px solid var(--border,#e3e6ee); }
+    .us-nom { display:flex; align-items:center; gap:10px; min-width:0; }
+    .us-nom b { font-family:'JetBrains Mono',Consolas,monospace; font-size:12.5px; color:#1f1a26; overflow:hidden; text-overflow:ellipsis; }
+    .us-av { width:28px; height:28px; flex:none; border-radius:8px; display:grid; place-items:center; font-style:normal; font-weight:700; font-size:12px; background:#eef0f4; color:#4a5263; }
+    .us-av[data-n="alto"] { background:#f3e3ee; color:#7b0061; }
+    .us-av[data-n="medio"] { background:#e8f0fe; color:#1d4ed8; }
+    .us-niv { display:flex; align-items:center; gap:8px; }
+    .us-niv b { font-size:13px; min-width:16px; text-align:right; }
+    .us-niv small { color:#9a93a3; font-size:11px; }
+    .us-bar { width:120px; height:6px; border-radius:999px; background:#eef0f4; overflow:hidden; flex:none; }
+    .us-bar i { display:block; height:100%; border-radius:999px; background:#9aa3b2; }
+    .us-bar i[data-n="alto"] { background:#7b0061; }
+    .us-bar i[data-n="medio"] { background:#3b82f6; }
+    .us-tag { display:inline-flex; align-items:center; gap:6px; font-style:normal; font-size:11.5px; font-weight:600; border-radius:999px; padding:3px 10px; }
+    .us-tag i { font-size:11px; }
+    .us-tag.mon { background:#e8f0fe; color:#1d4ed8; }
+    .us-tag.ter { background:#ecfdf3; color:#15803d; }
+    .us-vacio { padding:16px 18px; color:#6f6879; font-size:12.5px; }
+    .us-crudo { margin:6px 0 0; padding:10px 12px; background:#faf8fc; border:1px solid var(--border,#e3e6ee); border-radius:8px; white-space:pre-wrap; font:12px 'JetBrains Mono',Consolas,monospace; color:#2a2430; }
+    .us-term { display:flex; align-items:center; gap:14px; margin:14px 18px; padding:14px 16px; border-radius:12px; background:#fff8ea; border:1px solid #f4dfae; color:#5c4100; }
+    .us-term.ok { background:#ecfdf3; border-color:#b7ebc9; color:#14532d; }
+    .us-term > i { font-size:22px; }
+    .us-term b { display:block; font-size:13.5px; margin-bottom:3px; }
+    .us-term span { font-size:12.5px; line-height:1.45; }
+    .us-conf { margin:0 18px 14px; padding:14px 16px; border-radius:12px; border:1px solid var(--border,#e3e6ee); background:#fbfafc; font-size:13px; }
+    .us-conf p { margin:0 0 8px; } .us-conf p.warn { color:#9a3412; margin-top:8px; }
+    .us-conf pre, .us-res pre { font-family:'JetBrains Mono',Consolas,monospace; font-size:12px; background:#fff; border:1px solid var(--border,#e3e6ee); border-radius:8px; padding:10px 12px; margin:0 0 10px; white-space:pre-wrap; }
+    .us-res { margin:0 18px 14px; padding:12px 14px; border-radius:12px; background:#fdecef; color:#8c0f2e; font-size:12.5px; display:flex; flex-direction:column; gap:4px; }
+    .us-res.ok { background:#ecfdf3; color:#14532d; }
+    .us-res b { font-size:13.5px; }
     .oc-tabs em.warn { background:#fef3c7; color:#b45309; }
     .sg-sp { flex:1; }
     .sg-alert { display:flex; gap:10px; align-items:flex-start; margin:12px 18px 0; padding:10px 12px; border-radius:10px;
@@ -501,6 +1047,48 @@ interface PuertoFila {
     pre { background:#0f172a; color:#e2e8f0; padding:12px 14px; border-radius:10px; font-size:12px; line-height:1.55; overflow:auto;
           max-height:260px; margin:8px 0 0; white-space:pre; }
 
+    .pp-cuerpo { padding:6px 18px 16px; }
+    .pp-slot + .pp-slot { margin-top:6px; }
+    .pp-sh { display:flex; align-items:center; gap:7px; padding:10px 0 8px; font-size:12px; color:#6f6879; }
+    .pp-sh b { color:#1f1a26; font-size:13px; margin-right:4px; }
+    .pp-sh i { font-style:normal; color:#c9c3cf; }
+    .pp-sh .on { color:#15803d; font-weight:600; } .pp-sh .off { color:#c0123a; font-weight:600; }
+    .pp-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(168px,1fr)); gap:8px; }
+    .pp { border:1px solid var(--border,#e3e6ee); border-radius:10px; padding:8px 10px 9px; background:#fff; display:flex; flex-direction:column; gap:5px; transition:border-color .12s, box-shadow .12s; }
+    .pp:hover { border-color:#d9c4d3; box-shadow:0 2px 8px #7b006110; }
+    .pp.vacio { background:#fbfbfc; }
+    .pp.alerta { border-color:#f5c2cd; }
+    .pp-l1 { display:flex; align-items:center; gap:6px; }
+    .pp-l1 > b { font-size:12.5px; color:#1f1a26; }
+    .pp-acc { margin-left:auto; display:flex; gap:2px; }
+    .pp-ib { width:24px; height:24px; border:0; border-radius:6px; background:transparent; color:#8a8296; cursor:pointer; display:grid; place-items:center; padding:0; }
+    .pp-ib i { font-size:12px; }
+    .pp-ib:hover { background:#f3e3ee; color:#7b0061; }
+    .pp-ib.alta:hover, .pp-ib.critica:hover { background:#fdecef; color:#c0123a; }
+    .pp-l2 { display:flex; align-items:baseline; gap:4px; font-size:12px; }
+    .pp-l2 b { font-size:14px; color:#1f1a26; }
+    .pp-l2 small { color:#8a8296; font-size:11.5px; }
+    .pp-los { margin-left:auto; font-style:normal; font-size:10.5px; font-weight:700; color:#c0123a; background:#fdecef; border-radius:999px; padding:0 7px; }
+    .pp-bar { height:4px; border-radius:999px; background:#eef0f4; overflow:hidden; }
+    .pp-bar i { display:block; height:100%; background:#16a34a; border-radius:999px; }
+    .pp.alerta .pp-bar i { background:#f59e0b; }
+    .oc-tit { margin:0 6px 0 0; font-size:17px; font-weight:700; display:flex; align-items:center; gap:8px; white-space:nowrap; }
+    .oc-tit i { color:var(--primary); font-size:15px; }
+    .oc-bar .oc-olt { height:36px; width:250px; border-radius:10px; }
+    .oc-bar .oc-liv, .oc-bar > .oc-btn { height:36px; }
+    .oc-bar .oc-switch { margin-left:4px; padding:5px 12px 5px 8px; }
+    .oc-stale:not(.inner) { padding:7px 12px; align-items:center; }
+    .oc-stale:not(.inner) i { margin-top:0; }
+    .tj { padding:4px 0 6px; }
+    .tj-f { display:grid; grid-template-columns:110px minmax(160px,1fr) 140px minmax(220px,1.2fr) 130px; align-items:center; gap:14px; padding:9px 18px; border-bottom:1px solid #f1f3f7; font-size:12.5px; }
+    .tj-f:last-child { border-bottom:0; }
+    .tj-f:not(.tj-th):hover { background:#fbf8fb; }
+    .tj-th { font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:#8a8296; font-weight:600; padding-top:7px; padding-bottom:7px; border-bottom:1px solid var(--border,#e3e6ee); }
+    .tj-temp { font-style:normal; font-weight:700; font-size:13px; padding:2px 9px; border-radius:999px; background:#eef0f4; font-variant-numeric:tabular-nums; }
+    .tj-temp.rx-ok { background:#ecfdf3; } .tj-temp.rx-warn { background:#fff7ed; } .tj-temp.rx-bad { background:#fdecef; }
+    .tj-temp small { font-weight:500; font-size:10.5px; margin-left:2px; opacity:.75; }
+    .tj-cli { display:flex; align-items:center; gap:5px; }
+    .tj-cli b { font-size:13.5px; } .tj-cli small { color:#8a8296; font-size:11.5px; margin-right:6px; }
     .oc-cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:12px; padding:16px 18px; }
     .oc-tcard { border:1px solid var(--border,#e3e6ee); border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:6px; }
     .p-btns { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:4px; }
@@ -588,16 +1176,214 @@ export class OltConfig {
 
   readonly tabs: { id: Tab; label: string; icono: string }[] = [
     { id: 'puertos', label: 'Puertos PON', icono: 'pi-sitemap' },
+    { id: 'planes', label: 'Planes', icono: 'pi-gauge' },
     { id: 'tarjetas', label: 'Tarjetas', icono: 'pi-th-large' },
     { id: 'red', label: 'VLAN y perfiles', icono: 'pi-tags' },
     { id: 'sistema', label: 'Sistema', icono: 'pi-cog' },
     { id: 'singuardar', label: 'Sin guardar', icono: 'pi-save' },
+    { id: 'usuarios', label: 'Usuarios', icono: 'pi-users' },
+    { id: 'sesiones', label: 'Sesiones', icono: 'pi-sign-in' },
     { id: 'historial', label: 'Historial', icono: 'pi-history' },
   ];
   tab = signal<Tab>('puertos');
 
   estado = signal<any>(null);
   writeEnabled = signal(false);
+
+  // ---- Planes (profile traffic NNN-MBPS) ----
+  pl = signal<any>(null);
+  plError = signal('');
+  plCargando = signal(false);
+  plForm = signal<any>(null);
+  plFormError = signal('');
+  plEnviando = signal(false);
+  plRes = signal<any>(null);
+  plBorrar = signal<any>(null);
+  cmp = signal<any>(null);
+  cmpCargando = signal(false);
+  totalClientesPlanes = computed(() => (this.pl()?.planes || []).reduce((a: number, x: any) => a + (x.clientes || 0), 0));
+
+  plNombre(mbps: number) { const n = Math.max(0, Math.round(+mbps || 0)); return String(n).padStart(3, '0') + '-MBPS'; }
+  mbpsTxt(kbps: number) { const v = (+kbps || 0) / 1000; return (v >= 100 ? v.toFixed(0) : v.toFixed(1)).replace('.', ',') + ' Mbps'; }
+  /** INNO-CAYA-OLT-ZTE-01 -> CAYA-01 (se deja el número: CAYA tiene 01 y 02). */
+  oltCorta(n: string) { return String(n || '').replace(/^INNO-/, '').replace(/-OLT-ZTE-(\d+)$/, '-$1').replace(/-ACC\d+$/, ''); }
+
+  /** Segundos que lleva leyendo los planes (para que se vea que trabaja). */
+  plSeg = signal(0);
+  private plReloj: any;
+  minTxt(s: number) { return s < 60 ? s + ' s' : Math.round(s / 60) + ' min'; }
+
+  cargarPlanes(forzar = false) {
+    const id = this.oltId();
+    if (!id) return;
+    this.plCargando.set(true); this.plError.set('');
+    this.plSeg.set(0);
+    clearInterval(this.plReloj);
+    this.plReloj = setInterval(() => this.plSeg.update((v) => v + 1), 1000);
+    const fin = () => { this.plCargando.set(false); clearInterval(this.plReloj); };
+    this.api.oltcPlanes(id, forzar).subscribe({
+      next: (r) => { fin(); if (this.oltId() === id) this.pl.set(r); },
+      error: (e: any) => { fin(); this.pl.set(null); this.plError.set(e?.message || 'No se pudo leer la OLT.'); },
+    });
+  }
+  sugerir(f: any) {
+    if (f.editar) return;
+    const n = Math.max(0, Math.round(+f.mbps || 0));
+    f.sir = n * 1024; f.pir = (n + 10) * 1024;
+  }
+  nuevoPlan() {
+    const f = { editar: false, mbps: 100, sir: 0, pir: 0, olts: new Set<number>(this.oltId() ? [this.oltId()!] : []) };
+    this.sugerir(f);
+    this.plFormError.set(''); this.plRes.set(null); this.plForm.set(f);
+  }
+  editarPlan(x: any) {
+    this.plFormError.set(''); this.plRes.set(null);
+    this.plForm.set({ editar: true, mbps: x.mbps, sir: x.sir, pir: x.pir, olts: new Set<number>(this.oltId() ? [this.oltId()!] : []) });
+  }
+  /** Si el plan (o uno con la misma velocidad y otro largo de nombre: 100 / 0100) ya está en esta OLT. */
+  planExiste(mbps: any): string {
+    const n = Math.round(+mbps || 0);
+    if (!n) return '';
+    const x = (this.pl()?.planes || []).find((p: any) => +p.mbps === n);
+    return x ? x.nombre : '';
+  }
+  alternar(f: any, id: number) { f.olts.has(id) ? f.olts.delete(id) : f.olts.add(id); this.plForm.set({ ...f }); }
+  marcarTodas(f: any, si: boolean) { f.olts = new Set<number>(si ? this.olts().map((o) => o.id) : []); this.plForm.set({ ...f }); }
+  guardarPlan(f: any) {
+    const mbps = Math.round(+f.mbps || 0), sir = Math.round(+f.sir || 0), pir = Math.round(+f.pir || 0);
+    if (mbps < 1) { this.plFormError.set('Ponga la velocidad del plan.'); return; }
+    if (sir > pir) { this.plFormError.set('El garantizado no puede ser mayor que el máximo.'); return; }
+    this.plFormError.set(''); this.plEnviando.set(true);
+    this.api.oltcPlanGuardar({ olts: [...f.olts], mbps, sir, pir }).subscribe({
+      next: (r) => {
+        this.plEnviando.set(false); this.plRes.set(r);
+        // La lista se actualiza sola apenas se envía (sin esperar a cerrar la ventana).
+        if (this.oltId() && f.olts.has(this.oltId())) this.cargarPlanes(true);
+        if (this.cmp()) this.compararPlanes();
+      },
+      error: (e: any) => { this.plEnviando.set(false); this.plFormError.set(e?.message || 'No se pudo enviar.'); },
+    });
+  }
+  borrarPlan(b: any) {
+    const id = this.oltId();
+    if (!id) return;
+    this.plFormError.set(''); this.plEnviando.set(true);
+    this.api.oltcPlanBorrar(id, b.nombre).subscribe({
+      next: (r) => {
+        this.plEnviando.set(false);
+        const o = r?.olts?.[0];
+        if (r?.ok) { this.plBorrar.set(null); this.notify.ok('Plan ' + b.nombre + ' borrado.'); this.cargarPlanes(true); }
+        else this.plFormError.set(o?.error || (o?.output ? 'La OLT no lo aceptó: ' + o.output.slice(-300) : (r?.error || 'No se pudo borrar.')));
+      },
+      error: (e: any) => { this.plEnviando.set(false); this.plFormError.set(e?.message || 'No se pudo borrar.'); },
+    });
+  }
+  compararPlanes() {
+    this.cmpCargando.set(true);
+    this.api.oltcPlanesTodas().subscribe({
+      next: (r) => {
+        this.cmpCargando.set(false);
+        const olts: any[] = r?.olts || [];
+        const filas = new Map<string, any>();
+        for (const o of olts) for (const p of (o.planes || [])) {
+          if (!filas.has(p.nombre)) filas.set(p.nombre, { nombre: p.nombre, mbps: p.mbps, en: {}, faltan: [] });
+          filas.get(p.nombre).en[o.id] = p;
+        }
+        for (const f of filas.values()) f.faltan = olts.filter((o) => o.ok && !f.en[o.id]).map((o) => o.id);
+        this.cmp.set({ olts, filas: [...filas.values()].sort((a, b) => a.mbps - b.mbps) });
+      },
+      error: (e: any) => { this.cmpCargando.set(false); this.notify.error(e?.message || 'No se pudieron leer las OLT.'); },
+    });
+  }
+  crearEnFaltantes(f: any) {
+    const ref: any = Object.values(f.en)[0] || {};
+    this.plFormError.set(''); this.plRes.set(null);
+    this.plForm.set({ editar: false, mbps: f.mbps, sir: ref.sir, pir: ref.pir, olts: new Set<number>(f.faltan) });
+  }
+
+  // ---- Usuarios de la OLT ----
+  usu = signal<any>(null);
+  usuError = signal('');
+  usuCargando = signal(false);
+  usuConfirmar = signal(false);
+  usuEnviando = signal(false);
+  usuRes = signal<any>(null);
+  usuQ = signal('');
+  usuNivel = signal<string | null>(null);
+  /** Niveles presentes en la OLT, de mayor a menor, con cuantos usuarios tiene cada uno. */
+  usuNiveles = computed(() => {
+    const m = new Map<string, number>();
+    for (const x of this.usu()?.usuarios || []) { const n = String(x.privilegio ?? '—'); m.set(n, (m.get(n) || 0) + 1); }
+    return [...m.entries()].map(([nivel, cant]) => ({ nivel, cant })).sort((a, b) => (+b.nivel || -1) - (+a.nivel || -1));
+  });
+  /** Usuarios filtrados, de mayor a menor nivel y luego por nombre. */
+  usuLista = computed(() => {
+    const q = this.usuQ().trim().toLowerCase(), n = this.usuNivel();
+    return [...(this.usu()?.usuarios || [])]
+      .filter((x: any) => (!q || String(x.usuario).toLowerCase().includes(q)) && (n === null || String(x.privilegio ?? '—') === n))
+      .sort((a: any, b: any) => (+b.privilegio || 0) - (+a.privilegio || 0) || String(a.usuario).localeCompare(String(b.usuario)));
+  });
+  nivelClase(p: any) { const n = +p || 0; return n >= 15 ? 'alto' : n >= 5 ? 'medio' : 'bajo'; }
+  irTab(t: Tab) { this.tab.set(t); if (t === 'usuarios') this.cargarUsuarios(); if (t === 'sesiones') this.cargarSesiones(); if (t === 'planes' && !this.pl()) this.cargarPlanes(); }
+  cargarUsuarios() {
+    const id = this.oltId();
+    if (!id) return;
+    this.usuCargando.set(true); this.usuError.set('');
+    this.api.oltcUsuarios(id).subscribe({
+      next: (r) => { this.usuCargando.set(false); this.usu.set(r); },
+      error: (e: any) => { this.usuCargando.set(false); this.usu.set(null); this.usuError.set(e?.message || 'No se pudo leer la OLT.'); },
+    });
+  }
+  // ---- Sesiones (show users) ----
+  ses = signal<any>(null);
+  sesCargando = signal(false);
+  sesError = signal('');
+  colgadas = computed(() => (this.ses()?.sesiones || []).filter((r: any) => r.idleSeg > 900 && !r.yo).length);
+  cargarSesiones() {
+    const id = this.oltId();
+    if (!id) return;
+    this.sesCargando.set(true); this.sesError.set('');
+    this.api.oltcSesiones(id).subscribe({
+      next: (r) => { this.sesCargando.set(false); if (this.oltId() === id) this.ses.set(r); },
+      error: (e: any) => { this.sesCargando.set(false); this.ses.set(null); this.sesError.set(e?.message || 'No se pudo leer la OLT.'); },
+    });
+  }
+
+  usuBorrando = signal('');
+  private confirmar = inject(ConfirmarService);
+  private registro = inject(FeedbackRegistro);
+
+  /** Borra un usuario de la OLT, preguntando antes (el del monitoreo no se ofrece). */
+  async borrarUsuario(x: any) {
+    const id = this.oltId();
+    if (!id || this.usuBorrando()) return;
+    if (!this.writeEnabled()) {
+      this.usuRes.set({ accion: 'borrar', usuario: x.usuario, ok: false, error: 'Encienda primero el «Envío a la OLT» (arriba a la derecha).' });
+      return;
+    }
+    const si = await this.confirmar.preguntar({
+      titulo: `¿Borrar ${x.usuario} de ${this.olt()?.name}?`,
+      texto: `Se envía «no username ${x.usuario}» y se guarda. Esa persona ya no podrá entrar a esta OLT. Queda en el historial.`,
+      boton: 'Sí, borrar usuario',
+      peligro: true,
+    });
+    if (!si) return;
+    this.usuBorrando.set(x.usuario); this.usuRes.set(null);
+    this.api.oltcBorrarUsuario(id, x.usuario).subscribe({
+      next: (r) => { this.registro.marcar(); this.usuBorrando.set(''); this.usuRes.set({ ...r, accion: 'borrar', usuario: x.usuario }); if (r?.ok) this.cargarUsuarios(); },
+      error: (e: any) => { this.usuBorrando.set(''); this.usuRes.set({ accion: 'borrar', usuario: x.usuario, ok: false, error: e?.message || 'No se pudo borrar.' }); },
+    });
+  }
+
+  crearUsuarioTerminal() {
+    const id = this.oltId();
+    if (!id) return;
+    this.usuEnviando.set(true); this.usuRes.set(null);
+    this.api.oltcCrearUsuarioTerminal(id).subscribe({
+      next: (r) => { this.registro.marcar(); this.usuEnviando.set(false); this.usuConfirmar.set(false); this.usuRes.set(r); if (r?.ok) this.cargarUsuarios(); },
+      error: (e: any) => { this.usuEnviando.set(false); this.usuRes.set({ ok: false, error: e?.message || 'No se pudo enviar.' }); },
+    });
+  }
   olts = signal<ZteOltRow[]>([]);
   livianoEnviando = signal(false);
 
@@ -829,6 +1615,16 @@ export class OltConfig {
     return [...m.values()].sort((a, b) => a.shelf - b.shelf || a.slot - b.slot || a.port - b.port);
   });
   slots = computed(() => [...new Set(this.puertos().map((p) => p.slot))].sort((a, b) => a - b));
+  /** Puertos agrupados por slot, con sus totales (para la vista por tarjeta). */
+  gruposPuertos = computed(() => {
+    const m = new Map<number, { slot: number; puertos: PuertoFila[]; total: number; enLinea: number }>();
+    for (const p of this.puertosVisibles()) {
+      let g = m.get(p.slot);
+      if (!g) { g = { slot: p.slot, puertos: [], total: 0, enLinea: 0 }; m.set(p.slot, g); }
+      g.puertos.push(p); g.total += p.total; g.enLinea += p.enLinea;
+    }
+    return [...m.values()].sort((a, b) => a.slot - b.slot);
+  });
   puertosVisibles = computed(() => {
     const sl = this.slotFiltro();
     return sl == null ? this.puertos() : this.puertos().filter((p) => p.slot === sl);

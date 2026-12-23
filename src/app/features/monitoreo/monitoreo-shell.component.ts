@@ -31,7 +31,7 @@ import { NocNotifyHost } from './shared/noc-notify-host';
       --orange:var(--kx-orange,#ea580c); --orange-soft:var(--kx-orange-soft,#fff1e9);
       --shadow:0 0 10px -2px rgba(0,0,0,.075);
       display:block; padding:12px 20px 22px;
-      font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+      font-family:'Inter','Segoe UI',system-ui,-apple-system,sans-serif;
       color:var(--text); font-size:14px;
     }
     .mon-scope.mon-full { padding:0; }

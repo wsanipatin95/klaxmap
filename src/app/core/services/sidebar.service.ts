@@ -45,6 +45,11 @@ export class SidebarService {
     }
   }
 
+  /** Pedido de abrir el panel de notificaciones (la campana vive ahora en el menu lateral;
+   *  el panel sigue montado en la barra superior). Cada pedido sube el contador. */
+  pedidoNotificaciones = signal(0);
+  abrirNotificaciones() { this.pedidoNotificaciones.update((n) => n + 1); }
+
   // Alternar colapso del sidebar
   toggleCollapse() {
     this._isCollapsed.update(value => !value);

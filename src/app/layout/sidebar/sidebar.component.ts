@@ -1,12 +1,15 @@
 import { Component, effect, inject, computed, signal, input, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
+import { MenuModule } from 'primeng/menu';
+import { MenuItem as PMenuItem } from 'primeng/api';
+import { AuthRepository } from '../../features/seg/data-access/auth.repository';
 import { SidebarService, MenuItem } from '../../core/services/sidebar.service';
 import { SessionStore, DynamicMenuItem } from '../../features/seg/store/session.store';
 import { ENVIRONMENT } from 'src/app/core/config/environment.token';
 @Component({
   selector: 'app-sidebar',
-  imports: [CommonModule, RouterModule],
+  imports: [CommonModule, RouterModule, MenuModule],
   templateUrl: './sidebar.component.html',
   styleUrl: './sidebar.component.scss',
 })
@@ -28,6 +31,25 @@ export class SidebarComponent {
   isMobileVisible = this.sidebarService.isMobileVisible;
   isMobile = this.sidebarService.isMobile;
   menuItems = signal<MenuItem[]>([]);
+
+  // ---- Cuenta (pie del menu): usuario y salir ----
+  private authRepo = inject(AuthRepository);
+  userName = computed(() => this.sessionStore.user()?.username ?? 'Usuario');
+  inicial = computed(() => (this.userName() || 'U').trim().charAt(0).toUpperCase());
+  menuCuenta = computed<PMenuItem[]>(() => [
+    { label: this.userName(), icon: 'pi pi-user', disabled: true, styleClass: 'sidebar-cuenta-nombre' },
+    { separator: true },
+    { label: 'Notificaciones', icon: 'pi pi-bell', command: () => this.sidebarService.abrirNotificaciones() },
+    { label: 'Cerrar sesión', icon: 'pi pi-sign-out', command: () => this.salir() },
+  ]);
+  alternarMenu() {
+    if (this.sidebarService.isMobile()) this.sidebarService.toggleMobileVisibility();
+    else this.sidebarService.toggleCollapse();
+  }
+  salir() {
+    this.authRepo.logout();
+    this.router.navigate(['/login']);
+  }
 
   constructor() {
     /**
@@ -92,7 +114,6 @@ export class SidebarComponent {
           { label: 'Alertas', icon: 'pi pi-exclamation-triangle', route: '/app/monitoreo/alertas' },
           { label: 'Tráfico por app', icon: 'pi pi-chart-line', route: '/app/monitoreo/trafico-apps' },
           { label: 'Seguridad IP', icon: 'pi pi-shield', route: '/app/monitoreo/seguridad' },
-          { label: 'Soporte', icon: 'pi pi-wrench', route: '/app/monitoreo/soporte' },
           { label: 'Configurar OLT', icon: 'pi pi-th-large', route: '/app/monitoreo/configurar-olt' },
           { label: 'ACS', icon: 'pi pi-wifi', route: '/app/monitoreo/configurar-acs' },
           { label: 'Configuración', icon: 'pi pi-sliders-h', route: '/app/monitoreo/configuracion' },

@@ -14,13 +14,15 @@ import MyPreset from '../mypreset';
 import { MessageService, ConfirmationService } from 'primeng/api';
 import { environment } from 'src/environments/environment';
 
+import { feedbackInterceptor } from './core/http/feedback.interceptor';
+
 export const appConfig: ApplicationConfig = {
   providers: [
     provideAnimations(),
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideRouter(routes),
     provideHttpClient(
-      withInterceptors([authTokenInterceptor, xTenantInterceptor, httpErrorInterceptor, authRefreshInterceptor])
+      withInterceptors([feedbackInterceptor, authTokenInterceptor, xTenantInterceptor, httpErrorInterceptor, authRefreshInterceptor])
     ),
     {
       provide: ENVIRONMENT,

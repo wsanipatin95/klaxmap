@@ -6,17 +6,50 @@ import { NocNotify } from '../services/noc-notify';
 import { TableSort } from '../shared/table-sort';
 import { opcionesMarca } from '../shared/marcas';
 import { LineChart } from '../shared/line-chart';
+import { MikrotikPanel } from './mikrotik-panel';
+import { OltTerminal } from './olt-terminal';
 import { areaDs, zabbixDs, cpuColor, fmtUptime, fmtBps, fmtCap, fmtG, stats } from '../shared/charts';
 
 @Component({
   selector: 'app-equipo-detalle',
   standalone: true,
-  imports: [LineChart, FormsModule],
+  imports: [LineChart, FormsModule, MikrotikPanel, OltTerminal],
   styles: [`.lg{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:7px;vertical-align:-1px}
-    .eh-tabs{display:flex;gap:4px;border-bottom:1px solid var(--border,#ece8f1);margin:0 0 16px}
+    .eh-tabs{display:flex;gap:4px;border-bottom:1px solid var(--border,#ece8f1);margin:0 0 16px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+    .eh-tabs::-webkit-scrollbar{display:none}
+    .eh-tabs button{white-space:nowrap}
+    .eh-atras{display:inline-grid;place-items:center;width:32px;height:32px;flex:none;border:1px solid var(--border,#e3e6ee);border-radius:9px;background:var(--panel,#fff);color:#4b4558;cursor:pointer;transition:all .12s}
+    .eh-atras:hover{border-color:#7b0061;color:#7b0061;background:#fbf4f9}
+    .eh-atras i{font-size:13px}
+    .meta .m .k i.pi{font-size:10.5px;margin-right:4px;opacity:.75}
+    .mk-cab{gap:10px}
+    .mk-cab .m{min-width:0;padding:7px 11px}
+    .mk-cab .m .k{display:flex;align-items:center;font-size:10.5px;margin-bottom:1px}
+    .mk-cab .m .v{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .mk-cab .s2{font-size:11px;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .mk-via{margin-left:auto;font-size:9.5px;font-weight:800;letter-spacing:.04em;padding:1px 6px;border-radius:5px;background:#f1eef4;color:#6b6577;cursor:help}
+    .mk-via.api{background:#f8e9f3;color:#7b0061}
+    .mk-bar{height:4px;border-radius:3px;background:#efebf3;overflow:hidden;margin-top:5px}
+    .mk-bar b{display:block;height:100%;border-radius:3px}
+    /* Resumen de un MikroTik: tarjetas de metricas mas bajas (el numero manda, el grafico acompana). */
+    .row4.mk-compacto{gap:10px}
+    .row4.mk-compacto .panel{margin-bottom:10px}
+    .row4.mk-compacto .ph{padding:6px 12px;font-size:12.5px}
+    .row4.mk-compacto .pb{padding:6px 12px 8px}
+    .row4.mk-compacto .gauge{font-size:21px}
+    .row4.mk-compacto .chart-sm{height:70px}
+    .mk-rf{margin-left:auto;border:none;background:none;color:var(--muted);cursor:pointer;padding:0 2px;font-size:11px}
+    .mk-rf:hover{color:#7b0061}
+    .mk-gira{animation:mkg .8s linear infinite;display:inline-block}
+    @keyframes mkg{to{transform:rotate(360deg)}}
+    .mk-aviso{display:flex;align-items:center;gap:10px;margin:-4px 0 14px;padding:8px 12px;border-radius:10px;background:#fff8ea;border:1px solid #f4dfae;color:#6b4a00;font-size:12.5px}
+    .mk-aviso button{margin-left:auto}
+    .eh-tabs .ro{margin-left:auto;align-self:center;font-size:11px;color:var(--muted);display:inline-flex;align-items:center;gap:6px;white-space:nowrap;padding:0 6px}
     .eh-tabs button{display:inline-flex;align-items:center;gap:7px;border:none;background:none;padding:10px 14px;font:600 13px inherit;font-family:inherit;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
     .eh-tabs button:hover{color:inherit}
     .eh-tabs button.on{color:#7b0061;border-bottom-color:#7b0061}
+    .eh-tabs button:focus{outline:none}
+    .eh-tabs button:focus-visible{outline:none;box-shadow:inset 0 -2px 0 #7b0061}
     .eh-now{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;border-radius:12px;background:#fef2f2;border:1px solid #fecaca;color:#b42318;margin-bottom:14px;font-size:13px}
     .eh-now.gen{background:#fff7ed;border-color:#fed7aa;color:#c2410c}
     .eh-now span{color:#6b6577}
@@ -35,7 +68,7 @@ import { areaDs, zabbixDs, cpuColor, fmtUptime, fmtBps, fmtCap, fmtG, stats } fr
     .eh-acts{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
     .eh-grid{display:grid;grid-template-columns:1fr;gap:14px}
     .eh-grid.dos{grid-template-columns:1fr 1fr}
-    .eh-tw{max-height:420px;overflow:auto;padding:0!important}
+    .eh-tw{overflow-x:clip;padding:0!important}
     .eh-t{width:100%;border-collapse:collapse;font-size:12.5px}
     .eh-t th{position:sticky;top:0;background:#faf9fc;text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.3px;color:var(--muted);padding:9px 14px;border-bottom:1px solid var(--border,#ece8f1)}
     .eh-t td{padding:9px 14px;border-bottom:1px solid #f4f1f7;white-space:nowrap}
@@ -52,17 +85,49 @@ import { areaDs, zabbixDs, cpuColor, fmtUptime, fmtBps, fmtCap, fmtG, stats } fr
     .eh-dacts{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
     @media(max-width:900px){.eh-kpis{grid-template-columns:repeat(2,1fr)}.eh-grid.dos{grid-template-columns:1fr}}`],
   template: `
-    <a class="back" (click)="back()" style="cursor:pointer"><i class="pi pi-chevron-left"></i> Equipos</a>
+    <!-- Mientras carga el equipo queda el enlace de siempre para poder volver. -->
+    @if (!dev()) { <a class="back" (click)="back()" style="cursor:pointer"><i class="pi pi-chevron-left"></i> Equipos</a> }
     @if (dev(); as d) {
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
-        <h2 style="font-size:20px">{{ d.name }}</h2>
+        <button type="button" class="eh-atras" (click)="back()" title="Volver a Equipos" aria-label="Volver a Equipos"><i class="pi pi-chevron-left"></i></button>
+        <h2 style="font-size:20px;margin:0">{{ d.name }}</h2>
         <span class="badge" [class.b-up]="d.status==='up'" [class.b-down]="d.status==='down'" [class.b-gen]="d.status==='encendido'" [class.b-maint]="d.status!=='up'&&d.status!=='down'&&d.status!=='encendido'">{{ d.status==='encendido' ? 'GENERADOR ON' : d.status==='standby' ? 'EN ESPERA' : d.status.toUpperCase() }}</span>
         @if (d.snmp_enabled && d.device_type !== 'energia') { <span class="badge b-maint">SNMP</span> }
         <span class="en-vivo" style="margin-left:auto;font-size:12px"><span class="st"></span> En vivo · {{ countdown() }} s</span>
         <button class="btn ghost" (click)="openEdit(d)"><i class="pi pi-pencil"></i> Editar equipo</button>
       </div>
 
-      <div class="meta">
+      @if (esMk(d) && mkSis(); as s) {
+        <!-- MikroTik: la cabecera junta lo que mide el NOC (IP, zona, ping, ultimo visto) con lo
+             que el propio router dice de si (RouterOS por SSH). Una sola fila, sin repetir datos. -->
+        <div class="meta mk-cab">
+          <div class="m"><div class="k"><i class="pi pi-tag"></i> Identidad
+              @if (mkVia()) { <span class="mk-via" [class.api]="mkVia() === 'api'" [title]="mkAcceso()">{{ mkVia() === 'api' ? 'API' : 'SSH' }}</span> }</div>
+            <div class="v">{{ s.identidad || d.sys_name || d.name }}</div>
+            <div class="s2" [title]="'Serie ' + (s.serie || '—')">{{ s.modelo || s.placa || d.model || '—' }}</div></div>
+          <div class="m"><div class="k"><i class="pi pi-box"></i> RouterOS</div>
+            <div class="v">{{ s.version || '—' }}</div>
+            <div class="s2">firmware {{ s.firmware || '—' }} · {{ s.arquitectura || '' }}</div></div>
+          <div class="m"><div class="k"><i class="pi pi-globe"></i> IP</div>
+            <div class="v mono">{{ d.ip_address }}</div>
+            <div class="s2">{{ d.zone || '—' }}</div></div>
+          <div class="m"><div class="k"><i class="pi pi-clock"></i> Encendido</div>
+            <div class="v">{{ mkUptime(s.uptime) || upt(d.uptime_seconds) }}</div>
+            <div class="s2" [title]="'Hora del router: ' + (s.hora || '—')">hora del router {{ mkHora(s.hora) }}</div></div>
+          <!-- CPU y RAM NO van aca: ya estan abajo, en vivo por SNMP y con su historico. Repetirlos
+               con una lectura unica por SSH solo daba dos numeros que se contradicen con el tiempo.
+               El disco si: el SNMP no lo trae. -->
+          <div class="m"><div class="k"><i class="pi pi-save"></i> Disco
+              <button class="mk-rf" (click)="cargarSis(true)" [disabled]="mkSisCargando()" [title]="'RouterOS leído ' + mkLeido() + '. Clic para volver a leer.'"><i class="pi pi-refresh" [class.mk-gira]="mkSisCargando()"></i></button></div>
+            <div class="v">{{ mkUso(s.disco_libre, s.disco_total) }}% usado</div>
+            <div class="mk-bar"><b [style.width.%]="mkUso(s.disco_libre, s.disco_total)" [style.background]="mkColor(mkUso(s.disco_libre, s.disco_total))"></b></div></div>
+          <div class="m"><div class="k"><i class="pi pi-eye"></i> Último visto</div>
+            <div class="v" [title]="d.last_seen_at || 'nunca respondió'">{{ visto(d.last_seen_at) }}</div>
+            <div class="s2">ping {{ d.ping_ms != null ? d.ping_ms + ' ms' : 'sin respuesta' }}</div></div>
+        </div>
+      } @else {
+      <!-- En la Terminal de la OLT no se muestran estas tarjetas: la consola usa todo el espacio. -->
+      <div class="meta" [style.display]="d.device_type === 'olt' && oltTab() === 'terminal' ? 'none' : null">
         <div class="m"><div class="k">Vendor / Modelo</div><div class="v">{{ d.vendor }} / {{ d.model || '—' }}</div></div>
         <div class="m"><div class="k">Zona</div><div class="v">{{ d.zone || '—' }}</div></div>
         <div class="m"><div class="k">IP</div><div class="v mono">{{ d.ip_address }}</div></div>
@@ -75,6 +140,13 @@ import { areaDs, zabbixDs, cpuColor, fmtUptime, fmtBps, fmtCap, fmtG, stats } fr
         }
         <div class="m"><div class="k">Último visto</div><div class="v" [title]="d.last_seen_at || 'nunca respondió'">{{ visto(d.last_seen_at) }}</div></div>
       </div>
+      @if (esMk(d) && mkSisErr()) {
+        <div class="mk-aviso"><i class="pi pi-exclamation-triangle"></i>
+          <span>No se pudo leer RouterOS por SSH: {{ mkSisErr() }}</span>
+          <button class="btn ghost sm" (click)="cargarSis(true)" [disabled]="mkSisCargando()"><i class="pi pi-refresh" [class.mk-gira]="mkSisCargando()"></i> Reintentar</button>
+        </div>
+      }
+      }
 
       @if (d.device_type === 'energia') {
         <div class="eh-tabs">
@@ -83,6 +155,30 @@ import { areaDs, zabbixDs, cpuColor, fmtUptime, fmtBps, fmtCap, fmtG, stats } fr
             <i class="pi" [class.pi-cog]="esGen(d)" [class.pi-bolt]="!esGen(d)"></i> {{ esGen(d) ? 'Generador y mantenimiento' : 'Cortes y mantenimiento' }}
           </button>
         </div>
+      }
+
+      @if (esMk(d)) {
+        <div class="eh-tabs">
+          @for (t of mkTabs; track t.k) {
+            <button [class.on]="mkTab() === t.k" (click)="irMk(t.k)"><i class="pi" [class]="'pi ' + t.i"></i> {{ t.t }}</button>
+          }
+        </div>
+        <!-- Una sola instancia: guarda lo ya leido al ir y volver entre pestanas. En Resumen
+             muestra el sistema (RouterOS) arriba de los graficos SNMP de siempre. -->
+        <div [style.display]="mkTab() === 'resumen' ? 'none' : 'block'">
+          <app-mikrotik-panel [deviceId]="id" [seccion]="mkTab() === 'resumen' ? mkUltima() : mkTab()" />
+        </div>
+      }
+
+      @if (d.device_type === 'olt') {
+        <div class="eh-tabs">
+          <button [class.on]="oltTab() === 'resumen'" (click)="oltTab.set('resumen')"><i class="pi pi-th-large"></i> Resumen</button>
+          <button [class.on]="oltTab() === 'terminal'" (click)="oltTab.set('terminal'); oltTermVista.set(true)"><i class="pi pi-desktop"></i> Terminal</button>
+        </div>
+        <!-- La terminal se monta la primera vez y despues solo se esconde: cambiar de pestaña no corta la sesion. -->
+        @if (oltTermVista()) {
+          <div [style.display]="oltTab() === 'terminal' ? 'block' : 'none'"><app-olt-terminal [deviceId]="id" [nombre]="d.name" /></div>
+        }
       }
 
       @if (d.device_type === 'energia' && vista() === 'historial') {
@@ -186,7 +282,7 @@ import { areaDs, zabbixDs, cpuColor, fmtUptime, fmtBps, fmtCap, fmtG, stats } fr
         </div>
       }
 
-      @if (d.device_type !== 'energia' || vista() === 'lecturas') {
+      @if ((d.device_type !== 'energia' || vista() === 'lecturas') && (!esMk(d) || mkTab() === 'resumen') && !(d.device_type === 'olt' && oltTab() === 'terminal')) {
       <div style="display:flex;gap:8px;align-items:center;margin-bottom:14px">
         <span class="aviso" style="font-size:12px;color:var(--muted)"><i class="pi pi-clock"></i> Histórico:</span>
         <span class="segT">
@@ -196,7 +292,7 @@ import { areaDs, zabbixDs, cpuColor, fmtUptime, fmtBps, fmtCap, fmtG, stats } fr
         </span>
       </div>
 
-      <div class="row4">
+      <div class="row4" [class.mk-compacto]="esMk(d)">
       @if (d.device_type === 'energia') {
         <!-- BREAKER DE ENERGIA. CPU, memoria, temperatura y trafico son datos de SNMP:
              este aparato no habla SNMP y esas tarjetas quedarian vacias para siempre. Un
@@ -244,7 +340,7 @@ import { areaDs, zabbixDs, cpuColor, fmtUptime, fmtBps, fmtCap, fmtG, stats } fr
       </div>
       }
 
-      @if (d.device_type !== 'energia') {
+      @if (d.device_type !== 'energia' && (!esMk(d) || mkTab() === 'resumen') && !(d.device_type === 'olt' && oltTab() === 'terminal')) {
       <div class="panel" style="margin-top:14px">
         <div class="ph">Tráfico {{ trafIface() === 0 ? 'del equipo (suma de interfaces)' : 'de interfaz' }}
           <select class="inp" style="margin-left:auto;max-width:300px;font-size:12px;padding:5px 10px" [(ngModel)]="trafSel" (ngModelChange)="onTrafChange()">
@@ -502,6 +598,74 @@ export class EquipoDetalle implements OnDestroy {
   trafSel = 0;
 
   vista = signal<'lecturas' | 'historial'>('lecturas');
+
+  /** MikroTik (por marca, o por tipo core/borde si no tiene marca): igual criterio que Respaldos. */
+  esMk(d: any): boolean {
+    const v = String(d?.vendor || '').toLowerCase(), t = String(d?.device_type || '').toLowerCase();
+    return !!d?.ip_address && (v.includes('mikrotik') || (!v && ['core', 'borde', 'mikrotik'].includes(t)));
+  }
+  mkTab = signal<string>(this.route.snapshot.queryParamMap.get('pest') || 'resumen');
+  /** Ultima pestana de tablas visitada: el panel se queda con ella mientras se ve el Resumen. */
+  mkUltima = signal<string>('');
+  /** OLT: Resumen o Terminal (la terminal reemplaza a SecureCRT). */
+  oltTab = signal<'resumen' | 'terminal'>(this.route.snapshot.queryParamMap.get('pest') === 'terminal' ? 'terminal' : 'resumen');
+  oltTermVista = signal(this.route.snapshot.queryParamMap.get('pest') === 'terminal');
+  irMk(k: string) { if (k !== 'resumen') this.mkUltima.set(k); this.mkTab.set(k); }
+
+  // ---- Cabecera MikroTik: RouterOS leido por SSH (una vez al abrir; luego a pedido) ----
+  mkSis = signal<any | null>(null);
+  mkSisErr = signal('');
+  /** Por donde se leyo el router: 'api' o 'ssh' (y con que usuario), para verlo en la cabecera. */
+  mkVia = signal('');
+  mkAcceso = signal('');
+  mkSisCargando = signal(false);
+  private mkSisAt = 0;
+  private mkSisPedido = false;
+  cargarSis(forzar = false) {
+    if (this.mkSisCargando()) return;
+    this.mkSisCargando.set(true);
+    this.api.mkLeer(this.id, 'sistema', forzar).subscribe({
+      next: (r) => { this.mkSisCargando.set(false); this.mkSisErr.set(''); this.mkSisAt = Date.now(); this.mkSis.set(r?.sistema || null); this.mkVia.set(r?.via || ''); this.mkAcceso.set((r?.acceso || '') + (r?.aviso ? ' — ' + r.aviso : '')); },
+      error: (e: any) => { this.mkSisCargando.set(false); this.mkSisErr.set(e?.error?.mensaje || e?.message || 'error'); },
+    });
+  }
+  mkLeido(): string {
+    if (!this.mkSisAt) return '—';
+    const s = Math.round((Date.now() - this.mkSisAt) / 1000);
+    return s < 60 ? 'hace ' + s + ' s' : 'hace ' + Math.round(s / 60) + ' min';
+  }
+  mkUptime(u: string): string {
+    if (!u) return '';
+    const g = (re: RegExp) => { const m = re.exec(u); return m ? +m[1] : 0; };
+    const hms = /(\d+):(\d+):(\d+)/.exec(u);
+    const dias = g(/(\d+)w/) * 7 + g(/(\d+)d/), h = hms ? +hms[1] : g(/(\d+)h/);
+    return dias > 0 ? `${dias} d ${h} h` : `${h} h`;
+  }
+  mkHora(h: string): string { const m = /(\d{1,2}:\d{2})(:\d{2})?\s*$/.exec(h || ''); return m ? m[1] : (h || '—'); }
+  mkPct(s: string): number { const m = /(\d+)/.exec(String(s || '')); return m ? Math.min(100, +m[1]) : 0; }
+  private mkBytes(s: string): number | null {
+    const m = /([\d.]+)\s*(KiB|MiB|GiB|B)?/i.exec(String(s || ''));
+    if (!m) return null;
+    const f: any = { kib: 1024, mib: 1024 ** 2, gib: 1024 ** 3, b: 1 };
+    return +m[1] * (f[(m[2] || 'b').toLowerCase()] || 1);
+  }
+  mkUso(libre: string, total: string): number {
+    const l = this.mkBytes(libre), t = this.mkBytes(total);
+    return l == null || !t ? 0 : Math.max(0, Math.round((1 - l / t) * 100));
+  }
+  mkColor(p: number): string { return p >= 90 ? 'var(--red)' : p >= 75 ? 'var(--amber)' : 'var(--green)'; }
+  mkTabs = [
+    { k: 'resumen', t: 'Resumen', i: 'pi-th-large' },
+    { k: 'interfaces', t: 'Interfaces', i: 'pi-sitemap' },
+    { k: 'arp', t: 'ARP', i: 'pi-wifi' },
+    { k: 'rutas', t: 'Rutas', i: 'pi-directions' },
+    { k: 'firewall', t: 'Firewall', i: 'pi-shield' },
+    { k: 'addresslist', t: 'Address list', i: 'pi-list' },
+    { k: 'colas', t: 'Colas', i: 'pi-sliders-h' },
+    { k: 'dhcp', t: 'DHCP', i: 'pi-server' },
+    { k: 'log', t: 'Log', i: 'pi-file' },
+    { k: 'cambios', t: 'Cambios', i: 'pi-history' },
+  ];
   hist = signal<any | null>(null);
   dlgEnergia = signal<'' | 'mant' | 'ajuste'>('');
   guardandoEne = signal(false);
@@ -558,6 +722,8 @@ export class EquipoDetalle implements OnDestroy {
     this.api.devicePoll(this.id).subscribe({ next: () => this.refrescarVivo(), error: () => {} });
     this.api.devices().subscribe((ds) => {
       this.dev.set(ds.find((d) => d.id === this.id) || null);
+      if (this.esMk(this.dev()) && !this.mkSisPedido) { this.mkSisPedido = true; this.cargarSis(false); }
+      if (this.mkTab() !== 'resumen') this.mkUltima.set(this.mkTab());
       // Las series de energia solo se piden si el equipo ES de energia, y eso recien se sabe
       // aca: el loadCharts() de abajo corre ANTES de que llegue esta respuesta. Sin esta
       // linea las tarjetas quedaban vacias hasta el primer auto-refresco, casi un minuto.

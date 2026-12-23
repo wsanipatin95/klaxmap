@@ -1,7 +1,7 @@
 /* Importar Tailwind CSS v4 */
 @use "tailwindcss";
 @use "styles/tokens.scss";   /* core-ui: tokens de marca KLAX (fuente única) */
-@use "styles/layout.scss";
+@use "styles/layout.scss";   /* layout sin barra superior (2026-12-21) */
 @plugin "tailwindcss-primeui";
 @import 'leaflet/dist/leaflet.css';
 @import 'leaflet-draw/dist/leaflet.draw.css';
@@ -10,8 +10,10 @@
 @layer base {
   body {
     margin: 0;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
       "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "cv11", "ss01";
     font-size: 0.875rem; // Tamaño base más pequeño
     background-color: #f9fafb !important;
   }
@@ -91,4 +93,19 @@
 [role='tablist']::-webkit-scrollbar,
 .p-tablist-content::-webkit-scrollbar {
   display: none;
+}
+
+/* ---------------------------------------------------------------------------
+ * SIN BARRAS DE DESPLAZAMIENTO DENTRO DE LAS PANTALLAS (22-dic-2026)
+ * Dentro del contenido (tablas, listas, paneles, modales) no se pinta ninguna barra:
+ * se sigue pudiendo bajar con la rueda, el touchpad o el dedo. La única barra que queda
+ * es la de la página completa.
+ * --------------------------------------------------------------------------- */
+.main-content *, .cdk-overlay-container *, .p-dialog * {
+  scrollbar-width: none;
+}
+.main-content *::-webkit-scrollbar, .cdk-overlay-container *::-webkit-scrollbar, .p-dialog *::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }

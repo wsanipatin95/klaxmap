@@ -36,6 +36,7 @@ export class AppLayoutComponent {
   private readonly authRepo = inject(AuthRepository);
   private readonly sessionStore = inject(SessionStore);
   readonly userName = computed(() => this.sessionStore.user()?.username ?? 'Usuario');
+  readonly inicial = computed(() => (this.userName() || 'U').trim().charAt(0).toUpperCase());
 
   constructor() {
     this.mapaChromeService.syncRoute(this.router.url);

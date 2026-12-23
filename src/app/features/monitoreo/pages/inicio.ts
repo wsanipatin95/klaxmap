@@ -171,7 +171,7 @@ import { NocApi } from '../services/noc-api';
     .tile.warm { background:#fff6e6; border-color:#f3d69a; } .tile.warm .n { color:var(--amber); }
     .split { display:grid; grid-template-columns:1.2fr .8fr; gap:12px; align-items:start; }
     @media(max-width:1000px){ .split{ grid-template-columns:1fr } }
-    .alist { max-height:58vh; overflow:auto; }
+    .alist { }
     .pager { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 14px; border-top:1px solid var(--border); }
     .arow { display:flex; align-items:center; gap:10px; padding:9px 14px; border-bottom:1px solid var(--border); text-decoration:none; color:var(--text); cursor:pointer; }
     .arow:hover { background:var(--primary-soft); }

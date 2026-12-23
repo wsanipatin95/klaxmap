@@ -180,6 +180,9 @@ type Sel = 'ok' | 'sig' | 'down' | 'all';
     @media (max-width:800px){ .kpis{ grid-template-columns:repeat(2,1fr);} }
     .cnt { background:#eef1f6; color:#333; font-weight:700; border-radius:99px; padding:2px 10px; font-size:12.5px; }
     .tbl { overflow:visible; }
+    /* Cada cliente en UNA linea: la señal y la fecha no se parten (antes "-19.70 / dBm"). */
+    .tbl td { white-space:nowrap; }
+    .tbl td:first-child b { display:inline-block; max-width:380px; overflow:hidden; text-overflow:ellipsis; vertical-align:bottom; }
     th.srt { cursor:pointer; user-select:none; white-space:nowrap; }
     th.srt:hover { color:var(--primary); }
     .empty { padding:24px; text-align:center; color:var(--green); font-size:13.5px; }

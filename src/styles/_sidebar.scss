@@ -489,3 +489,342 @@
     display: none !important;
   }
 }
+
+
+/* ===================================
+   Cabecera del menu: hamburguesa + logo (antes en la barra superior)
+   =================================== */
+.sidebar-head {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 3rem;
+  padding: 0 0.65rem;
+  border-bottom: 1px solid #f0edf3;
+}
+
+.sidebar-collapsed .sidebar-head { justify-content: center; padding: 0; }
+
+.sidebar-hamb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: none;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: #374151;
+  cursor: pointer;
+  i { font-size: 1.1rem; }
+  &:hover { background: #f3f4f6; color: #111827; }
+}
+
+.sidebar-logo { font-weight: 800; font-size: 1.15rem; letter-spacing: -0.01em; color: #111827; }
+
+/* ===================================
+   Cuenta (al fondo, separada de los modulos)
+   =================================== */
+.sidebar-cuenta {
+  flex-shrink: 0;
+  padding: 0.6rem;
+  border-top: 1px solid #f0edf3;
+  background: #ffffff;
+
+  &.mini { display: flex; justify-content: center; padding: 0.6rem 0; }
+}
+
+.cuenta-card {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.5rem 0.45rem 0.5rem 0.55rem;
+  border-radius: 0.75rem;
+  background: #faf7fb;
+  border: 1px solid #f0e6ee;
+}
+
+.cuenta-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: none;
+  background: linear-gradient(135deg, #7b0061 0%, #b8006f 100%);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: default;
+}
+
+button.cuenta-avatar { cursor: pointer; }
+button.cuenta-avatar:hover { filter: brightness(1.1); }
+
+.cuenta-txt {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  line-height: 1.15;
+
+  b { font-size: 0.8rem; color: #1f1a26; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  small { font-size: 0.68rem; color: #8a8296; }
+}
+
+.cuenta-ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.85rem;
+  height: 1.85rem;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: #6b6577;
+  cursor: pointer;
+  i { font-size: 0.9rem; }
+  &:hover { background: #efe6ee; color: #7b0061; }
+  &.salir:hover { background: #fdeaea; color: #c0123a; }
+}
+
+.sidebar-cuenta-nombre {
+  opacity: 1 !important;
+  font-weight: 700;
+}
+
+
+/* =====================================================================
+   TEMA KLAX (2026-12-21): menu lateral oscuro con acento morado.
+   Aplica al menu fijo (.layout-sidebar) y al menu de la hamburguesa del
+   mapa (.mapa-menu): los dos se ven igual.
+   ===================================================================== */
+$kx-sb-bg-1: #261021;
+$kx-sb-bg-2: #170a15;
+$kx-sb-txt: rgba(255, 255, 255, 0.70);
+$kx-sb-muted: rgba(255, 255, 255, 0.38);
+$kx-sb-hover: rgba(255, 255, 255, 0.07);
+$kx-sb-line: rgba(255, 255, 255, 0.08);
+$kx-sb-accent: #ff5fbf;
+
+.layout-sidebar,
+.mapa-menu {
+  background: linear-gradient(180deg, $kx-sb-bg-1 0%, $kx-sb-bg-2 100%) !important;
+  border-right: none !important;
+  box-shadow: 2px 0 14px rgba(23, 10, 21, 0.18) !important;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
+
+  &::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.15) !important; }
+
+  .sidebar { background: transparent !important; }
+  .sidebar-content { padding: 0.5rem 0 !important; }
+
+  /* --- cabecera: hamburguesa + marca --- */
+  .sidebar-head {
+    height: 3.25rem;
+    padding: 0 0.75rem;
+    border-bottom: 1px solid $kx-sb-line;
+  }
+  .sidebar-collapsed .sidebar-head { padding: 0; }
+
+  .sidebar-hamb {
+    color: rgba(255, 255, 255, 0.78);
+    &:hover { background: $kx-sb-hover; color: #fff; }
+  }
+
+  .sidebar-logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: #fff;
+    font-weight: 800;
+    font-size: 1.05rem;
+    letter-spacing: 0.06em;
+  }
+  .sidebar-logo-k {
+    display: inline-grid;
+    place-items: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    border-radius: 0.45rem;
+    background: linear-gradient(135deg, #b8006f 0%, #7b0061 100%);
+    box-shadow: 0 4px 12px rgba(184, 0, 111, 0.45);
+    font-size: 0.85rem;
+    letter-spacing: 0;
+  }
+
+  /* --- titulos de seccion --- */
+  .sidebar-divider {
+    border-top: none !important;
+    padding: 0.9rem 1.1rem 0.35rem !important;
+    margin-top: 0 !important;
+  }
+  .sidebar-divider-label {
+    color: $kx-sb-muted !important;
+    font-size: 0.625rem !important;
+    letter-spacing: 0.14em !important;
+  }
+
+  /* --- items --- */
+  .sidebar-menu { gap: 2px !important; }
+
+  .sidebar-link {
+    width: calc(100% - 1.2rem) !important;   /* los <button> no se estiran solos como los <a> */
+    margin: 0 0.6rem !important;
+    padding: 0.55rem 0.7rem !important;
+    gap: 0.7rem !important;
+    border-radius: 0.6rem !important;
+    border-left: none !important;
+    color: $kx-sb-txt !important;
+    font-weight: 500 !important;
+    background: transparent;
+
+    .sidebar-icon { color: rgba(255, 255, 255, 0.55) !important; font-size: 1rem !important; width: 1rem !important; height: 1rem !important; min-width: 1rem !important; }
+
+    &:hover {
+      background: $kx-sb-hover !important;
+      color: #fff !important;
+      .sidebar-icon { color: #fff !important; }
+    }
+
+    &.active {
+      color: #fff !important;
+      font-weight: 600 !important;
+      background: linear-gradient(90deg, rgba(184, 0, 111, 0.42) 0%, rgba(123, 0, 97, 0.16) 100%) !important;
+      box-shadow: inset 0 0 0 1px rgba(255, 95, 191, 0.18);
+
+      .sidebar-icon { color: $kx-sb-accent !important; }
+
+      &::before {
+        content: "";
+        position: absolute;
+        left: -0.6rem;
+        top: 22%;
+        bottom: 22%;
+        width: 3px;
+        border-radius: 0 3px 3px 0;
+        background: $kx-sb-accent;
+        box-shadow: 0 0 10px rgba(255, 95, 191, 0.7);
+      }
+    }
+  }
+
+  /* padre con submenu abierto: sin pintar todo, solo el texto */
+  .sidebar-link-parent.active {
+    background: transparent !important;
+    box-shadow: none;
+    color: #fff !important;
+    &::before { display: none; }
+    .sidebar-icon { color: #fff !important; }
+  }
+
+  .sidebar-arrow { color: rgba(255, 255, 255, 0.4) !important; }
+
+  .sidebar-badge.badge-primary { background: rgba(255, 95, 191, 0.18); color: #ffb3e0; }
+
+  /* --- submenu: linea guia a la izquierda --- */
+  .sidebar-submenu {
+    background: transparent !important;
+    position: relative;
+    margin: 2px 0 6px !important;
+
+    &::before {
+      content: "";
+      position: absolute;
+      left: 1.65rem;
+      top: 0.2rem;
+      bottom: 0.2rem;
+      width: 1px;
+      background: $kx-sb-line;
+    }
+  }
+
+  .sidebar-sublink {
+    margin: 1px 0.6rem 1px 1.15rem !important;
+    padding: 0.42rem 0.7rem 0.42rem 1.4rem !important;
+    border-radius: 0.5rem;
+    color: rgba(255, 255, 255, 0.58) !important;
+    font-size: 0.78rem !important;
+
+    &::before {
+      left: 0.45rem !important;
+      width: 5px !important;
+      height: 5px !important;
+      border-radius: 50%;
+      margin-top: -2.5px;
+      background: rgba(255, 255, 255, 0.22) !important;
+    }
+
+    .sidebar-subicon { color: rgba(255, 255, 255, 0.45) !important; }
+
+    &:hover {
+      background: $kx-sb-hover !important;
+      color: #fff !important;
+      padding-left: 1.4rem !important;
+    }
+
+    &.active {
+      background: rgba(255, 95, 191, 0.12) !important;
+      color: #fff !important;
+      font-weight: 600;
+      &::before { background: $kx-sb-accent !important; box-shadow: 0 0 8px rgba(255, 95, 191, 0.8); }
+      .sidebar-subicon { color: $kx-sb-accent !important; }
+    }
+  }
+
+  /* --- menu cerrado: iconos en baldosas centradas --- */
+  .sidebar.sidebar-collapsed {
+    .sidebar-divider { padding: 0.6rem 0 0.2rem !important; }
+    .sidebar-link {
+      width: 2.5rem !important;
+      height: 2.5rem !important;
+      margin: 0 auto !important;
+      padding: 0 !important;
+      justify-content: center;
+      &.active::before { left: -0.6rem; }
+    }
+  }
+
+  /* --- cuenta al fondo --- */
+  .sidebar-cuenta {
+    background: transparent;
+    border-top: 1px solid $kx-sb-line;
+    padding: 0.7rem;
+  }
+  .sidebar-cuenta.mini { padding: 0.7rem 0; }
+
+  .cuenta-card {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid $kx-sb-line;
+    border-radius: 0.8rem;
+  }
+  .cuenta-avatar {
+    background: linear-gradient(135deg, #ff5fbf 0%, #b8006f 55%, #7b0061 100%);
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.10);
+  }
+  .cuenta-txt {
+    b { color: #fff; }
+    small {
+      color: $kx-sb-muted;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      &::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 6px #22c55e; }
+    }
+  }
+  .cuenta-ic {
+    color: rgba(255, 255, 255, 0.6);
+    &:hover { background: rgba(255, 255, 255, 0.10); color: #fff; }
+    &.salir:hover { background: rgba(236, 24, 72, 0.18); color: #ff8aa5; }
+  }
+}
+
+/* La tarjeta de cuenta no se parte en dos lineas en menus angostos. */
+.cuenta-txt b, .cuenta-txt small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cuenta-card { gap: 0.45rem !important; }
+.cuenta-ic { width: 1.7rem !important; height: 1.7rem !important; }

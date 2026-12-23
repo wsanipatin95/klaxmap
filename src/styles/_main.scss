@@ -4,7 +4,9 @@
 
 /* CSS Variables for Layout */
 :root {
-  --topbar-height: 3rem;
+  /* Sin barra superior: el menu (hamburguesa, KLAX, notificaciones, usuario) vive en la
+     barra lateral y la pantalla usa todo el alto. */
+  --topbar-height: 0px;
   --sidebar-width: 11rem;
   --sidebar-collapsed-width: 3.75rem;
   --layout-padding: 1.5rem;
@@ -230,7 +232,7 @@
 /* Mobile Small (320px - 479px) */
 @media (max-width: 479px) {
   :root {
-    --topbar-height: 3.5rem;
+    --topbar-height: 0px;
     --layout-padding: 1rem;
     --sidebar-width: 85vw;
     --layout-gap: 1rem;

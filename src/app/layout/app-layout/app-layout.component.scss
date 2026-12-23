@@ -123,3 +123,37 @@
 }
 
 .mapa-menu-salir:hover { background: #fee2e2; }
+
+
+/* ---- Sin barra superior: en celular la hamburguesa flota arriba a la izquierda ---- */
+.hamb-movil { display: none; }
+
+@media (max-width: 1023px) {
+  .hamb-movil {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: fixed;
+    top: 0.6rem;
+    left: 0.6rem;
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 1px solid #e5e7eb;
+    border-radius: 0.65rem;
+    background: #ffffff;
+    color: #374151;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+    z-index: 1040;
+    cursor: pointer;
+  }
+
+  .main-content { padding-top: 3.6rem !important; }
+}
+
+
+/* ---- Menu del mapa con el mismo estilo oscuro que el menu fijo ---- */
+.mapa-menu { border-right: none; box-shadow: 8px 0 28px rgba(23, 10, 21, 0.45); }
+.mapa-menu-head { border-bottom: 1px solid rgba(255, 255, 255, 0.08); height: 3.25rem; padding: 0 0.9rem; }
+.mapa-menu-x { color: rgba(255, 255, 255, 0.6); }
+.mapa-menu-x:hover { color: #fff; }
+.mapa-menu-nav { scrollbar-color: rgba(255, 255, 255, 0.15) transparent; }

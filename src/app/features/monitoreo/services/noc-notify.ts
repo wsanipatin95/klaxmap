@@ -1,4 +1,5 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
+import { FeedbackRegistro } from '../../../core/feedback/feedback-registro';
 
 /** Resultado a mostrar en el modal notificador global del NOC. */
 export interface NocNote {
@@ -14,8 +15,9 @@ export interface NocNote {
  */
 @Injectable({ providedIn: 'root' })
 export class NocNotify {
+  private registro = inject(FeedbackRegistro);
   readonly note = signal<NocNote | null>(null);
-  ok(text: string, title = 'Listo') { this.note.set({ kind: 'ok', title, text }); }
-  error(text: string, title = 'No se pudo completar') { this.note.set({ kind: 'err', title, text }); }
+  ok(text: string, title = 'Listo') { this.registro.marcar(); this.note.set({ kind: 'ok', title, text }); }
+  error(text: string, title = 'No se pudo completar') { this.registro.marcar(); this.note.set({ kind: 'err', title, text }); }
   close() { this.note.set(null); }
 }

@@ -1,108 +1,87 @@
-<div class="dashboard-client">
-  <div class="dashboard-client__grid">
-    <section class="hero-card">
-      <div class="hero-card__content">
-        <span class="hero-badge">KLAX</span>
+<div class="ini">
+  <!-- Saludo -->
+  <header class="ini-head">
+    <div>
+      <p class="ini-fecha">{{ fecha() }} · {{ hora() }}</p>
+      <h1>{{ saludo() }}@if (usuario()) {, <span>{{ usuario() }}</span>}</h1>
+      <p class="ini-sub">{{ usaNoc ? 'Así está la red en este momento.' : 'Elija por dónde empezar.' }}</p>
+    </div>
+  </header>
 
-        <h1>
-          Gestiona tu operación con
-          <span>control, trazabilidad y velocidad</span>
-        </h1>
+  <!-- Estado de la red (solo empresas con NOC) -->
+  @if (usaNoc) {
+    <section class="ini-sec">
+      <div class="ini-sec-t">
+        <h2>Estado de la red</h2>
+        @if (errorRed()) { <span class="ini-err"><i class="pi pi-exclamation-circle"></i> No se pudo consultar el NOC</span> }
+        @else if (actualizado()) { <span class="ini-vivo"><i></i> En vivo · {{ haceTxt() }}</span> }
+      </div>
 
-        <p>
-          Centraliza mapas, importación, vehículos y administración en una sola
-          experiencia profesional, visual y preparada para el trabajo diario.
-        </p>
+      <div class="kpis">
+        <a class="kpi" routerLink="/app/monitoreo/equipos">
+          <span class="kpi-ic ok"><i class="pi pi-check-circle"></i></span>
+          <div class="kpi-b">
+            <span class="kpi-k">Equipos en línea</span>
+            <span class="kpi-v">{{ equipos() ? enLinea() : '—' }}<small> / {{ equipos() ? totalRed() : '—' }}</small></span>
+            <span class="kpi-bar"><b [style.width.%]="pctRed()"></b></span>
+          </div>
+        </a>
+        <a class="kpi" routerLink="/app/monitoreo/equipos" [class.alerta]="caidos().length">
+          <span class="kpi-ic" [class.mal]="caidos().length" [class.ok]="!caidos().length"><i class="pi" [class.pi-times-circle]="caidos().length" [class.pi-shield]="!caidos().length"></i></span>
+          <div class="kpi-b">
+            <span class="kpi-k">Equipos caídos</span>
+            <span class="kpi-v">{{ equipos() ? caidos().length : '—' }}</span>
+            <span class="kpi-s">{{ caidos().length ? 'Requieren atención' : 'Todo respondiendo' }}</span>
+          </div>
+        </a>
+        <a class="kpi" routerLink="/app/monitoreo/equipos">
+          <span class="kpi-ic kx"><i class="pi pi-sitemap"></i></span>
+          <div class="kpi-b">
+            <span class="kpi-k">OLT en línea</span>
+            <span class="kpi-v">{{ equipos() ? oltsArriba() : '—' }}<small> / {{ equipos() ? olts().length : '—' }}</small></span>
+            <span class="kpi-s">Cabeceras de fibra</span>
+          </div>
+        </a>
+        <a class="kpi" routerLink="/app/monitoreo/equipos" [class.alerta]="sinLuz().length">
+          <span class="kpi-ic" [class.warn]="sinLuz().length || generadores().length" [class.ok]="!sinLuz().length && !generadores().length"><i class="pi pi-bolt"></i></span>
+          <div class="kpi-b">
+            <span class="kpi-k">Energía</span>
+            <span class="kpi-v">{{ equipos() ? sinLuz().length : '—' }}<small> sin luz</small></span>
+            <span class="kpi-s">{{ generadores().length ? generadores().length + ' con generador' : 'Sin generadores encendidos' }}</span>
+          </div>
+        </a>
+      </div>
 
-        <div class="hero-actions">
-          <a routerLink="/app/mapa/home" class="hero-btn hero-btn--primary">
-            <i class="pi pi-map"></i>
-            Explorar sistema
-          </a>
-
-          <a routerLink="/app/importacion/" class="hero-btn hero-btn--secondary">
-            <i class="pi pi-upload"></i>
-            Cargar información
-          </a>
-        </div>
-
-        <div class="hero-tags">
-          @for (tag of tags; track tag) {
-            <span>{{ tag }}</span>
+      @if (atencion().length) {
+        <div class="aten">
+          <div class="aten-t"><i class="pi pi-exclamation-triangle"></i> Requieren atención</div>
+          @for (a of atencion(); track a.d.id) {
+            <a class="aten-i" [routerLink]="['/app/monitoreo/equipos', a.d.id]">
+              <span class="pt" [class]="'pt ' + a.tipo"></span>
+              <b>{{ a.d.name }}</b>
+              <span class="z">{{ a.d.zone || '' }}</span>
+              <span class="tag" [class]="'tag ' + a.tipo">{{ a.txt }}</span>
+              <i class="pi pi-angle-right"></i>
+            </a>
           }
         </div>
-      </div>
-
-      <div class="hero-card__visual">
-        <div class="system-shell">
-          <div class="system-shell__header">
-            <div class="system-shell__status">
-              <span></span>
-              Operación en ruta
-            </div>
-
-            <div class="system-shell__brand">Klax</div>
-          </div>
-
-          <div class="system-shell__body">
-            @for (module of modules; track module.title) {
-              <div class="system-row">
-                <div class="system-row__icon">
-                  <i [class]="module.icon"></i>
-                </div>
-
-                <div class="system-row__info">
-                  <strong>{{ module.title }}</strong>
-                  <span>{{ module.kicker }}</span>
-                </div>
-
-                <div class="system-row__metric">
-                  {{ module.metric }}
-                </div>
-              </div>
-            }
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="modules-grid">
-      @for (module of modules; track module.title) {
-        <a class="module-card" [routerLink]="module.route">
-          <div class="module-card__top">
-            <div class="module-card__icon">
-              <i [class]="module.icon"></i>
-            </div>
-
-            <span class="module-card__pill">{{ module.metric }}</span>
-          </div>
-
-          <div class="module-card__body">
-            <h3>{{ module.title }}</h3>
-            <p>{{ module.description }}</p>
-          </div>
-
-          <span class="module-card__cta">
-            {{ module.cta }}
-            <i class="pi pi-arrow-right"></i>
-          </span>
-        </a>
       }
     </section>
+  }
 
-    <section class="benefits-strip">
-      @for (item of benefits; track item.title) {
-        <div class="benefit-card">
-          <div class="benefit-card__icon">
-            <i [class]="item.icon"></i>
-          </div>
-
-          <div class="benefit-card__content">
-            <h4>{{ item.title }}</h4>
-            <p>{{ item.description }}</p>
-          </div>
-        </div>
-      }
+  <!-- Accesos -->
+  @for (g of grupos; track g.titulo) {
+    <section class="ini-sec">
+      <div class="ini-sec-t"><h2>{{ g.titulo }}</h2></div>
+      <div class="accesos">
+        @for (a of g.accesos; track a.ruta) {
+          <a class="acc" [routerLink]="a.ruta">
+            <span class="acc-ic"><i [class]="a.icono"></i></span>
+            <span class="acc-b"><b>{{ a.titulo }}</b><small>{{ a.texto }}</small></span>
+            <i class="pi pi-arrow-right acc-go"></i>
+          </a>
+        }
+      </div>
     </section>
-  </div>
+  }
 </div>

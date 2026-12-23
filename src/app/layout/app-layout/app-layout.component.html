@@ -3,8 +3,12 @@
   [class.layout-wrapper--mapa]="isMapaRouteActive()"
   [class.layout-wrapper--mapa-chrome-hidden]="isMapaRouteActive() && mapaChromeHidden()"
 >
-  @if (!sinChrome()) {
-    <app-navbar />
+  <!-- Siempre montado: ya no es una barra, solo tiene el panel de notificaciones
+       (asi la campana funciona tambien desde el menu del mapa). -->
+  <app-navbar />
+
+  @if (!sinChrome() && !isMobileVisible()) {
+    <button type="button" class="hamb-movil" (click)="sidebarService.toggleMobileVisibility()" aria-label="Menú"><i class="pi pi-bars"></i></button>
   }
 
   @if (!sinChrome() && isMobileVisible()) {
@@ -27,17 +31,19 @@
     <div class="mapa-menu-overlay" (click)="closeMapaMenu()"></div>
     <aside class="mapa-menu">
       <div class="mapa-menu-head">
-        <span class="mapa-menu-logo">KLAX</span>
+        <span class="sidebar-logo"><span class="sidebar-logo-k">K</span>KLAX</span>
         <button type="button" class="mapa-menu-x" (click)="closeMapaMenu()" aria-label="Cerrar menú">×</button>
       </div>
       <div class="mapa-menu-nav" (click)="onMapaMenuNavClick($event)">
         <app-sidebar [expandido]="true" />
       </div>
-      <div class="mapa-menu-foot">
-        <span class="mapa-menu-user"><i class="pi pi-user"></i> {{ userName() }}</span>
-        <button type="button" class="mapa-menu-salir" (click)="logout()">
-          <i class="pi pi-sign-out"></i> Salir
-        </button>
+      <div class="sidebar-cuenta">
+        <div class="cuenta-card">
+          <span class="cuenta-avatar">{{ inicial() }}</span>
+          <div class="cuenta-txt"><b>{{ userName() }}</b><small>Sesión activa</small></div>
+          <button type="button" class="cuenta-ic" (click)="sidebarService.abrirNotificaciones()" title="Notificaciones"><i class="pi pi-bell"></i></button>
+          <button type="button" class="cuenta-ic salir" (click)="logout()" title="Cerrar sesión"><i class="pi pi-sign-out"></i></button>
+        </div>
       </div>
     </aside>
   }

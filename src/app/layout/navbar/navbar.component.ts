@@ -64,6 +64,10 @@ export class NavbarComponent {
       this.hasDynamicMenu();
       this.buildUserMenu();
     });
+    // La campana ahora esta en el menu lateral: cuando la tocan, se abre este panel.
+    effect(() => {
+      if (this.sidebarService.pedidoNotificaciones() > 0) this.notificationSidebar?.openDrawer();
+    });
   }
 
   @HostListener('window:scroll')

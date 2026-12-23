@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { AccesoService } from '../../../core/services/acceso.service';
 import { TiemposConfig } from './tiempos';
 import { Notificaciones } from './notificaciones';
@@ -6,6 +7,8 @@ import { SaludGponConfig } from './salud-gpon-config';
 import { OltConfig } from './olt-config';
 import { CatalogoComandos } from './catalogo-comandos';
 import { LabSnmp } from './lab-snmp';
+import { MikrotikApiConfig } from './mikrotik-api-config';
+import { OltTerminalConfig } from './olt-terminal-config';
 
 /**
  * Página única de Configuración con pestañas. Agrupa los módulos configurables
@@ -14,7 +17,7 @@ import { LabSnmp } from './lab-snmp';
 @Component({
   selector: 'app-configuracion',
   standalone: true,
-  imports: [TiemposConfig, Notificaciones, SaludGponConfig, OltConfig, CatalogoComandos, LabSnmp],
+  imports: [TiemposConfig, Notificaciones, SaludGponConfig, OltConfig, CatalogoComandos, LabSnmp, MikrotikApiConfig, OltTerminalConfig],
   template: `
     <div class="tools">
       <span class="pg-title" style="font-size:16px"><i class="pi pi-cog"></i> Configuración</span>
@@ -28,6 +31,8 @@ import { LabSnmp } from './lab-snmp';
         <button [class.on]="tab()==='olt'" (click)="tab.set('olt')"><i class="pi pi-wrench"></i> Configurar OLT</button>
       }
       <button [class.on]="tab()==='catalogo'" (click)="tab.set('catalogo')"><i class="pi pi-file"></i> Catálogo de comandos</button>
+      <button [class.on]="tab()==='mk'" (click)="tab.set('mk')"><i class="pi pi-server"></i> MikroTik</button>
+      <button [class.on]="tab()==='oltterm'" (click)="tab.set('oltterm')"><i class="pi pi-desktop"></i> Terminal OLT</button>
       <button [class.on]="tab()==='lab'" (click)="tab.set('lab')"><i class="pi pi-search"></i> Lab SNMP</button>
     </div>
 
@@ -36,6 +41,8 @@ import { LabSnmp } from './lab-snmp';
     @else if (tab() === 'olt' && puedeOperarOlt()) { <app-olt-config /> }
     @else if (tab() === 'catalogo') { <app-catalogo-comandos /> }
     @else if (tab() === 'lab') { <app-lab-snmp /> }
+    @else if (tab() === 'mk') { <app-mikrotik-api-config /> }
+    @else if (tab() === 'oltterm') { <app-olt-terminal-config /> }
     @else { <app-notificaciones /> }
   `,
   styles: [`
@@ -48,7 +55,13 @@ import { LabSnmp } from './lab-snmp';
 export class Configuracion {
   private acceso = inject(AccesoService);
 
-  tab = signal<'tiempos' | 'gpon' | 'notif' | 'olt' | 'catalogo' | 'lab'>('tiempos');
+  tab = signal<'tiempos' | 'gpon' | 'notif' | 'olt' | 'catalogo' | 'lab' | 'mk' | 'oltterm'>('tiempos');
+
+  /** Se puede llegar directo a una pestaña: /configuracion?tab=oltterm */
+  constructor() {
+    const t = inject(ActivatedRoute).snapshot.queryParamMap.get('tab');
+    if (t && ['tiempos', 'gpon', 'notif', 'olt', 'catalogo', 'lab', 'mk', 'oltterm'].includes(t)) this.tab.set(t as any);
+  }
 
   /**
    * Configurar OLT es la unica pestaña que ESCRIBE en produccion, asi que no se le

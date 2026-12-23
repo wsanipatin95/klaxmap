@@ -1014,7 +1014,7 @@ export class ClientesOnu implements OnDestroy {
     this.ultimaActividad = Date.now();
     this.vivoPausado.set(false);
     this.modalCountdown.set(30);
-    this.refreshSelLight(cur);
+    this.refreshSelLight(cur, true);   // a pedido: si el SNMP no da la potencia, el NOC la lee por CLI
   }
 
   openOnu(o: OnuRow) {
@@ -1022,9 +1022,10 @@ export class ClientesOnu implements OnDestroy {
     this.ultimaActividad = Date.now();
     this.vivoPausado.set(false);
     this.sel.set(o);
+    // 21-dic-2026: al abrir, si el SNMP no entrega la potencia, el NOC la lee por CLI (una ONU, una vez).
     // TODO-SNMP: al abrir NO se telnetea. Se lee el dato del barrido SNMP (estado/RX/TX/OLT-RX/consumo)
-    // desde la DB. El refresco en vivo hace lo mismo. Cero CLI en la ficha.
-    this.refreshSelLight(o);
+    // desde la DB. El refresco en vivo (cada 30 s) no usa CLI; abrir y tocar el indicador si.
+    this.refreshSelLight(o, true);
     // EN VIVO: contador de 1s; al llegar a 0 refresca y reinicia.
     this.modalCountdown.set(30);
     this.modalTimer = setInterval(() => {
@@ -1058,12 +1059,12 @@ export class ClientesOnu implements OnDestroy {
   /** Refresco EN VIVO liviano: NO telnetea la OLT. Relee la tabla desde la DB (dato del barrido
    *  SNMP: estado + RX/TX) y re-selecciona esta ONU. El consumo queda con el valor traido al ABRIR
    *  la ficha. Asi una ficha abierta no martilla la OLT cada 30s. */
-  private refreshSelLight(o: OnuRow) {
+  private refreshSelLight(o: OnuRow, cli = false) {
     this.loadHistory(o);
     this.api.zteOnuAlerts(o.rawIndex).subscribe((a) => this.onuAlerts.set(a));
     // Refresco SNMP DIRIGIDO a esta ONU (estado + potencias + consumo). NO telnetea la OLT.
     this.leyendoSel.set(true);
-    this.api.zteOnuSnmpRefresh(o.id).subscribe({
+    this.api.zteOnuSnmpRefresh(o.id, cli).subscribe({
       next: (u) => { this.leyendoSel.set(false); this.ahoraMs.set(Date.now()); if (u && this.sel()?.id === o.id) this.sel.set(u); },
       error: () => this.leyendoSel.set(false),
     });
