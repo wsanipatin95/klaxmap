@@ -54,7 +54,12 @@ interface PuertoFila {
         <div class="oc-olt-meta">
           <span><i class="pi pi-globe"></i> <span class="mono">{{ o.host }}</span></span>
           <span><i class="pi pi-microchip"></i> {{ o.model || 'C300' }} · {{ familia() || '—' }}</span>
-          <span [class.warn]="viejo(o.lastSnmpAt)"><i class="pi pi-clock"></i> Barrido {{ hace(o.lastSnmpAt) }}</span>
+          <span [class.warn]="viejo(ultimaLectura())" [title]="'Última lectura SNMP de sus ONU. Último barrido completo: ' + hace(o.lastSnmpAt) + '.'">
+            <i class="pi pi-clock"></i> Leída {{ hace(ultimaLectura()) }}</span>
+          @if (!viejo(ultimaLectura()) && viejo(o.lastSnmpAt)) {
+            <span class="oc-parcial" title="La OLT es grande y su barrido se corta por tiempo: las ONU se leen por partes en cada vuelta. Los datos están al día; solo el barrido COMPLETO de una sola vez no termina.">
+              <i class="pi pi-info-circle"></i> por partes</span>
+          }
         </div>
         <label class="oc-liv" [class.on]="o.snmpLiviano"
                title="Para OLT que se saturan y pierden la gestión: estado y potencia cada 15 min, sin tráfico, consumo ni identidad, y si la OLT no contesta el NOC no la sigue consultando.">
@@ -82,9 +87,11 @@ interface PuertoFila {
         <span>Verás su estado por SNMP (puertos, tarjetas, clientes) y las acciones de configuración.</span>
       </section>
     } @else {
-      @if (viejo(olt()!.lastSnmpAt)) {
+      <!-- Solo se alarma si de verdad no llegan lecturas. Una OLT grande cuyo barrido completo se
+           corta por tiempo igual se lee por partes: eso no es "sin SNMP". -->
+      @if (viejo(ultimaLectura())) {
         <div class="oc-stale"><i class="pi pi-exclamation-circle"></i>
-          <span><b>Sin lectura SNMP desde {{ hace(olt()!.lastSnmpAt) }}.</b> Los números son de la última lectura buena.</span>
+          <span><b>Sin lectura SNMP desde {{ hace(ultimaLectura()) }}.</b> Los números son de la última lectura buena.</span>
         </div>
       }
 
@@ -652,7 +659,7 @@ end</pre></details>
               <button type="button" class="oc-btn ghost" (click)="plForm.set(null)">Cancelar</button>
               <button type="button" class="oc-btn solid" (click)="guardarPlan(f)" [disabled]="plEnviando() || !writeEnabled() || !f.olts.size">
                 <i class="pi" [class.pi-send]="!plEnviando()" [class.pi-spinner]="plEnviando()" [class.pi-spin]="plEnviando()"></i>
-                {{ plEnviando() ? 'Enviando…' : (f.olts.size === 1 ? 'Enviar a 1 OLT' : 'Enviar a ' + f.olts.size + ' OLT') }}</button>
+                {{ plEnviando() ? 'Enviando… ' + envSeg() + ' s' : (f.olts.size === 1 ? 'Enviar a 1 OLT' : 'Enviar a ' + f.olts.size + ' OLT') }}</button>
             </footer>
           } @else {
             <div class="pd-b">
@@ -668,7 +675,6 @@ end</pre></details>
               <p class="pd-ayuda">Guardado: {{ plRes().guardado }}.</p>
             </div>
             <footer class="pd-f">
-              @if (plCargando()) { <span class="pd-act"><i class="pi pi-spin pi-spinner"></i> Actualizando la lista de planes… {{ plSeg() }} s</span> }
               <button type="button" class="oc-btn solid" (click)="plForm.set(null)">Listo</button></footer>
           }
         </div>
@@ -688,9 +694,16 @@ gpon
 no profile traffic {{ b.nombre }}
 end</pre>
           @if (plFormError()) { <div class="note err"><i class="pi pi-exclamation-circle"></i><span>{{ plFormError() }}</span></div> }
+          @if (plEnviando()) {
+            <div class="pl-espera" style="margin:0">
+              <i class="pi pi-spin pi-spinner"></i>
+              <div><b>{{ envSeg() < 25 ? 'Comprobando que nadie lo use…' : 'Borrando y guardando en la OLT (write)…' }} {{ envSeg() }} s</b>
+                <span>En una OLT grande puede tardar cerca de un minuto. No cierre la ventana.</span></div>
+            </div>
+          }
           <div style="display:flex;justify-content:flex-end;gap:8px">
-            <button type="button" class="oc-btn ghost" (click)="plBorrar.set(null)">Cancelar</button>
-            <button type="button" class="oc-btn solid" (click)="borrarPlan(b)" [disabled]="plEnviando() || !writeEnabled()">{{ plEnviando() ? 'Borrando…' : 'Borrar' }}</button>
+            <button type="button" class="oc-btn ghost" (click)="plBorrar.set(null)" [disabled]="plEnviando()">Cancelar</button>
+            <button type="button" class="oc-btn solid" (click)="borrarPlan(b)" [disabled]="plEnviando() || !writeEnabled()">{{ plEnviando() ? 'Borrando… ' + envSeg() + ' s' : 'Borrar' }}</button>
           </div>
         </div>
       </div>
@@ -827,6 +840,8 @@ end</pre>
     .oc-olt-meta { display:flex; gap:16px; flex-wrap:wrap; font-size:12.5px; color:var(--muted); flex:1; }
     .oc-olt-meta i { font-size:11px; margin-right:3px; }
     .oc-olt-meta .warn { color:var(--bad); font-weight:600; }
+    .oc-parcial { color:#6f6879; font-size:11.5px; cursor:help; }
+    .oc-parcial i { font-size:10px; }
 
     .oc-tabs { display:flex; gap:4px; border-bottom:1px solid var(--border,#e3e6ee); overflow-x:auto; }
     .oc-tabs button { display:inline-flex; align-items:center; gap:7px; padding:10px 14px; border:none; background:transparent;
@@ -1210,6 +1225,13 @@ export class OltConfig {
 
   /** Segundos que lleva leyendo los planes (para que se vea que trabaja). */
   plSeg = signal(0);
+  /** Segundos que lleva enviando un plan (crear / borrar). */
+  envSeg = signal(0);
+  private envReloj: any;
+  private relojEnvio(on: boolean) {
+    clearInterval(this.envReloj);
+    if (on) { this.envSeg.set(0); this.envReloj = setInterval(() => this.envSeg.update((v) => v + 1), 1000); }
+  }
   private plReloj: any;
   minTxt(s: number) { return s < 60 ? s + ' s' : Math.round(s / 60) + ' min'; }
 
@@ -1253,29 +1275,29 @@ export class OltConfig {
     const mbps = Math.round(+f.mbps || 0), sir = Math.round(+f.sir || 0), pir = Math.round(+f.pir || 0);
     if (mbps < 1) { this.plFormError.set('Ponga la velocidad del plan.'); return; }
     if (sir > pir) { this.plFormError.set('El garantizado no puede ser mayor que el máximo.'); return; }
-    this.plFormError.set(''); this.plEnviando.set(true);
+    this.plFormError.set(''); this.plEnviando.set(true); this.relojEnvio(true);
     this.api.oltcPlanGuardar({ olts: [...f.olts], mbps, sir, pir }).subscribe({
       next: (r) => {
-        this.plEnviando.set(false); this.plRes.set(r);
-        // La lista se actualiza sola apenas se envía (sin esperar a cerrar la ventana).
-        if (this.oltId() && f.olts.has(this.oltId())) this.cargarPlanes(true);
+        this.plEnviando.set(false); this.relojEnvio(false); this.plRes.set(r);
+        // La lista se actualiza sola apenas se envía: el NOC ya la corrigió, no vuelve a leer la OLT.
+        if (this.oltId() && f.olts.has(this.oltId())) this.cargarPlanes();
         if (this.cmp()) this.compararPlanes();
       },
-      error: (e: any) => { this.plEnviando.set(false); this.plFormError.set(e?.message || 'No se pudo enviar.'); },
+      error: (e: any) => { this.plEnviando.set(false); this.relojEnvio(false); this.plFormError.set(e?.message || 'No se pudo enviar.'); },
     });
   }
   borrarPlan(b: any) {
     const id = this.oltId();
     if (!id) return;
-    this.plFormError.set(''); this.plEnviando.set(true);
+    this.plFormError.set(''); this.plEnviando.set(true); this.relojEnvio(true);
     this.api.oltcPlanBorrar(id, b.nombre).subscribe({
       next: (r) => {
-        this.plEnviando.set(false);
+        this.plEnviando.set(false); this.relojEnvio(false);
         const o = r?.olts?.[0];
-        if (r?.ok) { this.plBorrar.set(null); this.notify.ok('Plan ' + b.nombre + ' borrado.'); this.cargarPlanes(true); }
+        if (r?.ok) { this.plBorrar.set(null); this.notify.ok('Plan ' + b.nombre + ' borrado.'); this.cargarPlanes(); }
         else this.plFormError.set(o?.error || (o?.output ? 'La OLT no lo aceptó: ' + o.output.slice(-300) : (r?.error || 'No se pudo borrar.')));
       },
-      error: (e: any) => { this.plEnviando.set(false); this.plFormError.set(e?.message || 'No se pudo borrar.'); },
+      error: (e: any) => { this.plEnviando.set(false); this.relojEnvio(false); this.plFormError.set(e?.message || 'No se pudo borrar.'); },
     });
   }
   compararPlanes() {
@@ -1405,6 +1427,14 @@ export class OltConfig {
   cargando = signal(false);
 
   onus = signal<OnuRow[]>([]);
+  /** La lectura SNMP más reciente de alguna ONU de esta OLT (la de verdad), o el barrido completo si es más nuevo. */
+  ultimaLectura = computed<string | null>(() => {
+    let m = this.olt()?.lastSnmpAt ? new Date(this.olt()!.lastSnmpAt as any).getTime() : 0;
+    for (const o of this.onus()) {
+      for (const t of [o.updatedAt, o.rxReadAt]) { const v = t ? new Date(t).getTime() : 0; if (v > m) m = v; }
+    }
+    return m ? new Date(m).toISOString() : null;
+  });
   puertosSnmp = signal<any[]>([]);
   /** Slot elegido en Puertos PON (null = todos). */
   slotFiltro = signal<number | null>(null);
