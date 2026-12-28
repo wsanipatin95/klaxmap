@@ -40,7 +40,7 @@ import { NocNotify } from '../services/noc-notify';
                 <button type="button" class="fchip" (click)="filtro.set('todos')" title="Quitar filtro">{{ filtroTxt() }} <i class="pi pi-times"></i></button>
               }
             </span>
-            <input class="search" [(ngModel)]="q" placeholder="Buscar cliente, centro, contrato, serie, marca, IP, MAC…">
+            <input class="search" [ngModel]="q" (ngModelChange)="q = $event; pagina.set(0)" placeholder="Buscar cliente, centro, contrato, serie, marca, IP, MAC…">
             <span class="live" title="La lista se actualiza sola cada 30 s (con lo que el NOC ya tiene; no consulta a los routers)"><i class="pi pi-circle-fill" style="font-size:7px"></i> En vivo</span>
           </div>
 
@@ -51,7 +51,7 @@ import { NocNotify } from '../services/noc-notify';
                   <th>Equipo</th><th>Cliente</th><th>Centro</th><th>Red WiFi</th><th>Estado</th><th>Firmware</th><th class="c">Llamada</th><th></th>
                 </tr></thead>
                 <tbody>
-                  @for (d of filtered(); track d.id) {
+                  @for (d of enPagina(); track d.id) {
                     <tr class="drow click" (click)="openModal(d)">
                       <td>
                         <div class="eq">
@@ -86,6 +86,24 @@ import { NocNotify } from '../services/noc-notify';
                   }
                 </tbody>
               </table>
+            </div>
+            <!-- Paginador: la lista trae TODOS los routers; en pantalla se ven de a N. -->
+            <div class="pg">
+              <span class="pg-txt">Mostrando <b>{{ desde() + 1 }}–{{ hasta() }}</b> de <b>{{ filtered().length }}</b></span>
+              <label class="pg-tam">Por página
+                <select [ngModel]="porPagina()" (ngModelChange)="porPagina.set(+$event); pagina.set(0)">
+                  <option [ngValue]="25">25</option><option [ngValue]="50">50</option><option [ngValue]="100">100</option><option [ngValue]="200">200</option>
+                </select></label>
+              <div class="pg-nav">
+                <button type="button" (click)="pagina.set(0)" [disabled]="paginaActual() === 0" title="Primera"><i class="pi pi-angle-double-left"></i></button>
+                <button type="button" (click)="pagina.set(paginaActual() - 1)" [disabled]="paginaActual() === 0" title="Anterior"><i class="pi pi-angle-left"></i></button>
+                @for (n of numerosPagina(); track $index) {
+                  @if (n < 0) { <span class="pg-dots">…</span> }
+                  @else { <button type="button" class="pg-n" [class.on]="n === paginaActual()" (click)="pagina.set(n)">{{ n + 1 }}</button> }
+                }
+                <button type="button" (click)="pagina.set(paginaActual() + 1)" [disabled]="paginaActual() >= totalPaginas() - 1" title="Siguiente"><i class="pi pi-angle-right"></i></button>
+                <button type="button" (click)="pagina.set(totalPaginas() - 1)" [disabled]="paginaActual() >= totalPaginas() - 1" title="Última"><i class="pi pi-angle-double-right"></i></button>
+              </div>
             </div>
           } @else {
             <div class="empty">
@@ -122,12 +140,16 @@ import { NocNotify } from '../services/noc-notify';
                   </div>
                   <div class="cf-row">
                     <div class="cf-l">Usuario <span class="hlp" tabindex="0" data-tip="Usuario ACS que va en el router. Los routers que ya reportaban sin clave siguen igual; los nuevos tienen que traerla.">?</span></div>
-                    <div class="cf-c"><input class="inp" [(ngModel)]="cfg.auth_username" placeholder="ej. inno-acs"></div>
+                    <div class="cf-c"><input class="inp" [(ngModel)]="cfg.auth_username" [placeholder]="'Todavía no hay usuario: los routers entran sin usuario'"></div>
                   </div>
                   <div class="cf-row">
                     <div class="cf-l">Clave <span class="hlp" tabindex="0" data-tip="Clave ACS que va en el router. Escribe una nueva solo si quieres cambiarla.">?</span></div>
-                    <div class="cf-c"><input class="inp" type="password" autocomplete="new-password" [(ngModel)]="cfg.auth_password"
-                         [placeholder]="cfg.auth_password_configurada ? '••••••••' : 'Clave para los routers'"></div>
+                    <div class="cf-c cf-clave">
+                      <input class="inp" [type]="verClaveAcs() ? 'text' : 'password'" autocomplete="new-password" [(ngModel)]="cfg.auth_password"
+                             [placeholder]="cfg.auth_password_configurada ? '••••••••' : 'Todavía no hay clave: los routers entran sin clave'">
+                      <button type="button" class="ojo" (click)="alternarClaveAcs()" [title]="verClaveAcs() ? 'Ocultar la clave' : 'Ver la clave'">
+                        <i class="pi" [class.pi-eye]="!verClaveAcs()" [class.pi-eye-slash]="verClaveAcs()" [class.pi-spin]="cargandoClaveAcs()"></i></button>
+                    </div>
                   </div>
                 </section>
               }
@@ -825,11 +847,25 @@ import { NocNotify } from '../services/noc-notify';
     .btn.danger:hover { background:#fbdad7; }
     .btn.xs { height:27px; padding:0 9px; font-size:12px; border-radius:7px; }
 
+    .cf-clave { display:flex; gap:6px; align-items:center; }
+    .cf-clave .inp { flex:1; }
+    .ojo { width:36px; height:36px; flex:none; border:1px solid var(--line); border-radius:9px; background:#fff; color:#6f6879; cursor:pointer; }
+    .ojo:hover { border-color:#7b0061; color:#7b0061; }
     .search { height:32px; border:1px solid var(--line); border-radius:9px; padding:0 11px; font-size:12.5px; width:280px; max-width:42vw; outline:none; }
     .search:focus { border-color:var(--pri); }
     .live { font-size:11.5px; font-weight:700; color:#16a34a; display:inline-flex; align-items:center; gap:4px; white-space:nowrap; }
 
     .tw { overflow:auto; }
+    .pg { display:flex; align-items:center; gap:14px; flex-wrap:wrap; padding:10px 16px; border-top:1px solid var(--line); font-size:12.5px; color:var(--mut); }
+    .pg-txt b { color:#1f1a26; }
+    .pg-tam { display:inline-flex; align-items:center; gap:6px; }
+    .pg-tam select { height:30px; border:1px solid var(--line); border-radius:8px; padding:0 6px; font:inherit; background:#fff; }
+    .pg-nav { margin-left:auto; display:flex; align-items:center; gap:4px; }
+    .pg-nav button { min-width:30px; height:30px; padding:0 8px; border:1px solid var(--line); border-radius:8px; background:#fff; color:#3d3747; font:600 12px inherit; font-family:inherit; cursor:pointer; }
+    .pg-nav button:hover:not(:disabled) { border-color:#7b0061; color:#7b0061; }
+    .pg-nav button:disabled { opacity:.4; cursor:default; }
+    .pg-nav .pg-n.on { background:#7b0061; border-color:#7b0061; color:#fff; }
+    .pg-dots { padding:0 3px; color:#9a93a3; }
     table { width:100%; border-collapse:collapse; font-size:12.5px; }
     thead th { text-align:left; color:var(--mut); font-weight:700; font-size:11px; text-transform:uppercase; letter-spacing:.3px; padding:9px 10px; border-bottom:1px solid var(--line); white-space:nowrap; background:#fbfafc; }
     tbody td { padding:9px 10px; border-bottom:1px solid #f4f1f7; vertical-align:middle; }
@@ -1540,7 +1576,27 @@ export class AcsConfig implements OnInit, OnDestroy {
     if (this.cfg.correlacion_ip_debil) this.cfg.correlacion_ip_debil = false;
   }
 
-  load() { this.api.acsConfig().subscribe((c) => this.ponerCfg(c)); }
+  load() { this.api.acsConfig().subscribe((c) => { this.ponerCfg(c); this.verClaveAcs.set(false); }); }
+
+  // ---- ver la clave ACS (la pide al NOC solo si hay una guardada; queda en el log quién la vio) ----
+  verClaveAcs = signal(false);
+  cargandoClaveAcs = signal(false);
+  alternarClaveAcs() {
+    if (this.verClaveAcs()) { this.verClaveAcs.set(false); return; }
+    const tapada = this.cfg.auth_password === '********' || this.cfg.auth_password === '••••••••';
+    if (this.cfg.auth_password_configurada && tapada) {
+      this.cargandoClaveAcs.set(true);
+      this.api.acsVerClave().subscribe({
+        next: (r) => {
+          this.cargandoClaveAcs.set(false);
+          this.cfg.auth_password = r?.clave || '';
+          this.cfgOrig = JSON.stringify(this.cfg);   // ver la clave no es un cambio sin guardar
+          this.verClaveAcs.set(true);
+        },
+        error: (e: any) => { this.cargandoClaveAcs.set(false); this.notify.error(e?.message || 'No se pudo leer la clave.'); },
+      });
+    } else this.verClaveAcs.set(true);
+  }
   loadDevices() { this.api.acsDevices().subscribe((d) => this.devices.set(d || [])); }
 
   save() {
@@ -1712,7 +1768,26 @@ export class AcsConfig implements OnInit, OnDestroy {
   // --- bandeja ---
   /** Filtro de las tarjetas de arriba (Routers / En línea / Sin contrato / Llamada al instante). */
   filtro = signal<'todos' | 'online' | 'sin' | 'llamada'>('todos');
-  setFiltro(f: 'online' | 'sin' | 'llamada') { this.filtro.set(this.filtro() === f ? 'todos' : f); }
+  setFiltro(f: 'online' | 'sin' | 'llamada') { this.filtro.set(this.filtro() === f ? 'todos' : f); this.pagina.set(0); }
+
+  // ---- paginador ----
+  pagina = signal(0);
+  porPagina = signal(50);
+  totalPaginas(): number { return Math.max(1, Math.ceil(this.filtered().length / this.porPagina())); }
+  /** La página pedida, sin pasarse (si la lista se achica con el refresco en vivo). */
+  paginaActual(): number { return Math.min(this.pagina(), this.totalPaginas() - 1); }
+  desde(): number { return this.filtered().length ? this.paginaActual() * this.porPagina() : -1; }
+  hasta(): number { return Math.min(this.filtered().length, (this.paginaActual() + 1) * this.porPagina()); }
+  enPagina(): any[] { const i = this.paginaActual() * this.porPagina(); return this.filtered().slice(i, i + this.porPagina()); }
+  /** Números a mostrar: primera, última y las vecinas de la actual (-1 = "…"). */
+  numerosPagina(): number[] {
+    const t = this.totalPaginas(), a = this.paginaActual(), out: number[] = [];
+    for (let i = 0; i < t; i++) {
+      if (i === 0 || i === t - 1 || Math.abs(i - a) <= 1) out.push(i);
+      else if (out[out.length - 1] !== -1) out.push(-1);
+    }
+    return out;
+  }
   filtroTxt(): string {
     return ({ todos: 'Todos', online: 'En línea', sin: 'Sin contrato', llamada: 'Llamada al instante' } as any)[this.filtro()];
   }

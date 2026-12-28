@@ -204,6 +204,7 @@ export class NocApi {
   acsRefresh(contrato: string): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/acs/cpe/${encodeURIComponent(contrato)}/refresh`, {}).pipe(map(unwrap)); }
   acsParametros(contrato: string): Observable<any[]> { return this.http.get<ApiEnvelope<any[]>>(`${API}/acs/cpe/${encodeURIComponent(contrato)}/parametros`).pipe(map(unwrap)); }
   acsConfig(): Observable<any> { return this.http.get<ApiEnvelope<any>>(`${API}/acs/config`).pipe(map(unwrap)); }
+  acsVerClave(): Observable<any> { return this.http.get<ApiEnvelope<any>>(`${API}/acs/config/clave`).pipe(map(unwrap)); }
   acsSaveConfig(body: any): Observable<any> { return this.http.put<ApiEnvelope<any>>(`${API}/acs/config`, body).pipe(map(unwrap)); }
   acsPushMgmt(contrato: string, body: any): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/acs/cpe/${encodeURIComponent(contrato)}/push-mgmt`, body).pipe(map(unwrap)); }
   acsConnReq(contrato: string): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/acs/cpe/${encodeURIComponent(contrato)}/connreq`, {}).pipe(map(unwrap)); }
@@ -322,7 +323,7 @@ export class NocApi {
   oltcReaplicarPreview(oltId: number, ids: number[]): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/olt-config/olt/${oltId}/reaplicar/preview`, { ids }).pipe(map(unwrap)); }
   oltcReaplicar(oltId: number, ids: number[]): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/olt-config/olt/${oltId}/reaplicar`, { ids }).pipe(map(unwrap)); }
   oltcDescartar(oltId: number, ids: number[]): Observable<any> { return this.http.post<ApiEnvelope<any>>(`${API}/olt-config/olt/${oltId}/sin-guardar/descartar`, { ids }).pipe(map(unwrap)); }
-  oltcLogs(oltId?: number): Observable<any[]> { return this.http.get<ApiEnvelope<any[]>>(`${API}/olt-config/logs${oltId ? '?oltId=' + oltId : ''}`).pipe(map(unwrap)); }
+  oltcLogs(oltId?: number, limite = 50): Observable<any[]> { return this.http.get<ApiEnvelope<any[]>>(`${API}/olt-config/logs?limit=${limite}${oltId ? '&oltId=' + oltId : ''}`).pipe(map(unwrap)); }
 
   // ---- Soporte ----
   supSearch(q: string): Observable<any[]> { return this.http.get<ApiEnvelope<any[]>>(`${API}/support/search?q=${encodeURIComponent(q)}`).pipe(map(unwrap)); }

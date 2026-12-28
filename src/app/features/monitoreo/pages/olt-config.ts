@@ -414,13 +414,14 @@ interface PuertoFila {
             <div class="us-tabla">
               <div class="ss-fila us-th"><span>Línea</span><span>Usuario</span><span>Sin teclear</span><span>Desde</span><span>Qué es</span></div>
               @for (r of x.sesiones; track r.linea) {
-                <div class="ss-fila" [class.vieja]="r.idleSeg > 900 && !r.yo">
+                <div class="ss-fila" [class.vieja]="r.idleSeg > 900 && !r.yo && !r.consola">
                   <span class="mono">{{ r.linea }}</span>
-                  <span>@if (r.usuario) { <b class="mono">{{ r.usuario }}</b> } @else { <em class="us-tag mal">sin usuario</em> }</span>
-                  <span class="mono" [class.rojo]="r.idleSeg > 900 && !r.yo">{{ r.idle }}</span>
+                  <span>@if (r.usuario) { <b class="mono">{{ r.usuario }}</b> } @else if (r.consola) { <span class="mut">—</span> } @else { <em class="us-tag mal">sin usuario</em> }</span>
+                  <span class="mono" [class.rojo]="r.idleSeg > 900 && !r.yo && !r.consola">{{ r.consola && !r.usuario ? '—' : r.idle }}</span>
                   <span class="mono mut">{{ r.cliente || '—' }}</span>
                   <span>
-                    @if (r.yo) { <em class="us-tag mon"><i class="pi pi-eye"></i> Esta lectura del NOC</em> }
+                    @if (r.consola) { <span class="mut" title="El puerto de consola de la OLT (cable serial). Siempre aparece en la lista aunque nadie esté conectado ahí; no es una sesión por la red.">Puerto de consola (cable) · {{ r.usuario ? 'en uso' : 'libre' }}</span> }
+                    @else if (r.yo) { <em class="us-tag mon"><i class="pi pi-eye"></i> Esta lectura del NOC</em> }
                     @else if (!r.usuario) { <span class="mut">Conexión que no terminó de entrar</span> }
                     @else if (r.terminal) { <em class="us-tag ter"><i class="pi pi-desktop"></i> Terminal del NOC</em> }
                     @else if (r.monitoreo) { <em class="us-tag mon"><i class="pi pi-chart-line"></i> Monitoreo del NOC</em> }
@@ -450,7 +451,7 @@ interface PuertoFila {
               <div class="us-chips">
                 <button type="button" [class.on]="usuNivel() === null" (click)="usuNivel.set(null)">Todos</button>
                 @for (n of usuNiveles(); track n.nivel) {
-                  <button type="button" [class.on]="usuNivel() === n.nivel" (click)="usuNivel.set(usuNivel() === n.nivel ? null : n.nivel)">Nivel {{ n.nivel }} <em>{{ n.cant }}</em></button>
+                  <button type="button" [class.on]="usuNivel() === n.nivel" (click)="usuNivel.set(usuNivel() === n.nivel ? null : n.nivel)">{{ rolTxt(n.nivel) }} <em>{{ n.cant }}</em></button>
                 }
               </div>
               <label class="us-buscar"><i class="pi pi-search"></i><input [ngModel]="usuQ()" (ngModelChange)="usuQ.set($event)" placeholder="Buscar usuario" /></label>
@@ -522,16 +523,22 @@ end{{ '\n' }}write</pre>
             }
             @if (u.usuarios?.length) {
               <div class="us-tabla">
-                <div class="us-fila us-th"><span>Usuario</span><span>Nivel de acceso</span><span>Uso</span><span></span></div>
+                <div class="us-fila us-th"><span>Usuario</span><span>Permiso en la OLT</span><span>Uso</span><span></span></div>
                 @for (x of usuLista(); track x.usuario) {
                   <div class="us-fila" [title]="x.linea">
                     <span class="us-nom">
-                      <i class="us-av" [attr.data-n]="nivelClase(x.privilegio)">{{ (x.usuario || '?').charAt(0).toUpperCase() }}</i>
+                      <i class="us-av" [attr.data-n]="nivelClase(x)">{{ (x.usuario || '?').charAt(0).toUpperCase() }}</i>
                       <b>{{ x.usuario }}</b>
                     </span>
                     <span class="us-niv">
-                      <span class="us-bar"><i [style.width.%]="((+x.privilegio || 0) / 15) * 100" [attr.data-n]="nivelClase(x.privilegio)"></i></span>
-                      <b>{{ x.privilegio ?? '—' }}</b><small>/ 15</small>
+                      @if (x.rol) {
+                        <em class="us-rol" [attr.data-n]="nivelClase(x)" [title]="rolAyuda(x.rol)">{{ rolTxt(x.rol) }}</em>
+                      } @else if (x.privilegio != null) {
+                        <span class="us-bar"><i [style.width.%]="((+x.privilegio || 0) / 15) * 100" [attr.data-n]="nivelClase(x)"></i></span>
+                        <b>{{ x.privilegio }}</b><small>/ 15</small>
+                      } @else { <span class="mut">—</span> }
+                      @if (x.sesiones) { <small class="us-ses" title="Cuántas sesiones a la vez puede abrir este usuario">{{ x.sesiones }} sesiones</small> }
+                      @if (x.estado && x.estado.toLowerCase() !== 'enable') { <em class="us-tag mal" title="La OLT tiene este usuario deshabilitado">{{ x.estado }}</em> }
                     </span>
                     <span>
                       @if (x.usuario === u.usuarioMonitoreo) { <em class="us-tag mon"><i class="pi pi-chart-line"></i> Monitoreo del NOC</em> }
@@ -572,27 +579,52 @@ end{{ '\n' }}write</pre>
       <!-- ===================== HISTORIAL ===================== -->
       @if (tab() === 'historial') {
         <section class="oc-card">
-          <header class="oc-ch"><h2>Historial de esta OLT</h2><span class="mut">{{ logs().length }} registros</span></header>
-          <div class="oc-table tall">
-            @if (logs().length) {
-              <table>
-                <thead><tr><th style="width:120px">Fecha</th><th>Acción</th><th style="width:90px">Estado</th><th style="width:180px">Usuario</th></tr></thead>
-                <tbody>
-                  @for (l of logs(); track l.id) {
-                    <tr (click)="logAbierto.set(logAbierto() === l.id ? null : l.id)">
-                      <td class="mono">{{ fmt(l.created_at) }}</td>
-                      <td><span class="orig" [class]="'orig o-' + origen(l).k">{{ origen(l).t }}</span> {{ accionTxt(l) }}</td>
-                      <td><span class="badge" [class.ok]="l.status==='ok'">{{ l.status === 'ok' ? 'OK' : 'Error' }}</span></td>
-                      <td class="mut">{{ l.executed_by || '—' }}</td>
-                    </tr>
-                    @if (logAbierto() === l.id) {
-                      <tr class="det nohover"><td colspan="4"><pre>{{ l.output || l.commands_sent }}</pre></td></tr>
-                    }
-                  }
-                </tbody>
-              </table>
-            } @else { <div class="oc-none">Aún no hay acciones registradas en esta OLT.</div> }
-          </div>
+          <header class="us-head">
+            <div class="us-tit"><h2>Historial de esta OLT</h2><span class="us-cnt">{{ logs().length }}</span></div>
+            <div class="us-chips">
+              @for (c of filtrosHist; track c.id) {
+                <button type="button" [class.on]="histFiltro() === c.id" (click)="histFiltro.set(c.id)">{{ c.t }} <em>{{ cuentaHist(c.id) }}</em></button>
+              }
+            </div>
+            <label class="us-buscar"><i class="pi pi-search"></i><input [ngModel]="histQ()" (ngModelChange)="histQ.set($event)" placeholder="Usuario o comando" /></label>
+          </header>
+          @if (logsVista().length) {
+            <div class="hs">
+              @for (g of logsVista(); track g.id) {
+                <div class="hs-f" [class.abierta]="logAbierto() === g.id" (click)="logAbierto.set(logAbierto() === g.id ? null : g.id)">
+                  <span class="mono hs-t">{{ fmt(g.hora) }}</span>
+                  <span class="hs-a">
+                    <span class="orig" [class]="'orig o-' + g.origen.k">{{ g.origen.t }}</span>
+                    <b>{{ g.titulo }}</b>
+                    @if (g.detalle) { <code class="hs-c">{{ g.detalle }}</code> }
+                  </span>
+                  <span><span class="badge" [class.ok]="g.ok">{{ g.ok ? 'OK' : 'Error' }}</span></span>
+                  <span class="hs-u" [title]="g.usuario">
+                    @if (persona(g.usuario); as p) {
+                      <b>{{ p.quien }}</b>@if (p.via) { <small class="hs-via" [title]="'Lo hizo ' + p.quien + ' desde otro sistema (Omni, app o ERP). ' + p.via + ' es la cuenta con la que ese sistema se conecta al NOC, no la persona que lo hizo.'">vía {{ p.via }}</small> }
+                    } @else { <span class="mut">—</span> }
+                  </span>
+                  <i class="pi hs-ch" [class.pi-angle-down]="logAbierto() !== g.id" [class.pi-angle-up]="logAbierto() === g.id"></i>
+                </div>
+                @if (logAbierto() === g.id) {
+                  <div class="hs-det">
+                    @if (g.cmds) {
+                      <ol class="hs-cmds">
+                        @for (c of g.cmds; track $index) { <li><span class="mono mut">{{ horaCorta(c.t) }}</span><code>{{ c.c }}</code></li> }
+                      </ol>
+                    } @else { <pre>{{ g.l.output || g.l.commands_sent }}</pre> }
+                  </div>
+                }
+              }
+            </div>
+            <div class="hs-pie">
+              <span class="mut">{{ logsVista().length }} filas · {{ logs().length }} registros</span>
+              @if (logs().length >= histLimite()) {
+                <button type="button" class="oc-btn ghost sm" (click)="verMasHist()" [disabled]="histCargando()">
+                  <i class="pi" [class.pi-angle-double-down]="!histCargando()" [class.pi-spinner]="histCargando()" [class.pi-spin]="histCargando()"></i> Ver más antiguos</button>
+              }
+            </div>
+          } @else { <div class="oc-none">{{ logs().length ? 'Nada con ese filtro.' : 'Aún no hay acciones registradas en esta OLT.' }}</div> }
         </section>
       }
     }
@@ -850,6 +882,8 @@ end</pre>
     .oc-tabs button i { font-size:12px; }
     .oc-tabs button:hover { color:var(--text); }
     .oc-tabs button.on { color:var(--primary); border-bottom-color:var(--primary); }
+    .oc-tabs button:focus { outline:none; }
+    .oc-tabs button:focus-visible { outline:none; box-shadow:inset 0 -2px 0 var(--primary); }
     .oc-tabs em { font-style:normal; font-size:10.5px; font-weight:700; background:var(--soft); color:var(--muted);
                   border-radius:8px; padding:1px 7px; }
     .oc-tabs button.on em { background:var(--primary-soft,#f8e9f3); color:var(--primary); }
@@ -1009,6 +1043,23 @@ end</pre>
     .ss-fila.vieja { background:#fffaf0; }
     .ss-fila .rojo { color:#c0123a; font-weight:700; }
     .us-tag.mal { background:#fdecef; color:#c0123a; }
+    .hs { padding:2px 0; }
+    .hs-f { display:grid; grid-template-columns:130px minmax(0,1fr) 70px 200px 20px; align-items:center; gap:14px; padding:9px 18px; border-bottom:1px solid #f1f3f7; font-size:12.5px; cursor:pointer; }
+    .hs-f:hover, .hs-f.abierta { background:#fbf8fb; }
+    .hs-t { color:#6f6879; font-size:12px; }
+    .hs-a { display:flex; align-items:center; gap:8px; min-width:0; }
+    .hs-a b { font-weight:600; color:#1f1a26; white-space:nowrap; }
+    .hs-c { font-family:'JetBrains Mono',Consolas,monospace; font-size:11.5px; color:#6f6879; background:#f6f3f8; border-radius:5px; padding:1px 7px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+    .hs-u { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .hs-ch { color:#b0a8b8; font-size:12px; }
+    .hs-u b { font-weight:600; color:#3d3747; }
+    .hs-via { margin-left:6px; font-size:11px; color:#9a93a3; cursor:help; }
+    .hs-det { padding:8px 18px 12px 162px; background:#fbf8fb; border-bottom:1px solid #f1f3f7; }
+    .hs-det pre { margin:0; font-family:'JetBrains Mono',Consolas,monospace; font-size:11.5px; white-space:pre-wrap; color:#2a2430; }
+    .hs-cmds { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:4px; }
+    .hs-cmds li { display:flex; gap:10px; align-items:baseline; font-size:12px; }
+    .hs-cmds code { font-family:'JetBrains Mono',Consolas,monospace; font-size:11.5px; color:#2a2430; }
+    .hs-pie { display:flex; align-items:center; justify-content:space-between; padding:10px 18px; border-top:1px solid var(--border,#e3e6ee); }
     .us-acc { text-align:right; }
     .us-del { width:30px; height:30px; border:0; border-radius:8px; background:transparent; color:#a39aab; cursor:pointer; display:inline-grid; place-items:center; }
     .us-del:hover:not(:disabled) { background:#fdecef; color:#c0123a; }
@@ -1026,6 +1077,10 @@ end</pre>
     .us-niv { display:flex; align-items:center; gap:8px; }
     .us-niv b { font-size:13px; min-width:16px; text-align:right; }
     .us-niv small { color:#9a93a3; font-size:11px; }
+    .us-rol { font-style:normal; font-size:11.5px; font-weight:700; border-radius:999px; padding:3px 10px; background:#eef0f4; color:#4a5263; cursor:help; }
+    .us-rol[data-n="alto"] { background:#f3e3ee; color:#7b0061; }
+    .us-rol[data-n="medio"] { background:#e8f0fe; color:#1d4ed8; }
+    .us-ses { margin-left:4px; }
     .us-bar { width:120px; height:6px; border-radius:999px; background:#eef0f4; overflow:hidden; flex:none; }
     .us-bar i { display:block; height:100%; border-radius:999px; background:#9aa3b2; }
     .us-bar i[data-n="alto"] { background:#7b0061; }
@@ -1333,26 +1388,43 @@ export class OltConfig {
   usuQ = signal('');
   usuNivel = signal<string | null>(null);
   /** Niveles presentes en la OLT, de mayor a menor, con cuantos usuarios tiene cada uno. */
+  /** Clave de agrupación: el rol (supervisor, administrator…) o el nivel numérico en las OLT que lo usan. */
+  private clavePermiso(x: any): string { return x?.rol || (x?.privilegio != null ? 'nivel ' + x.privilegio : '—'); }
+  private pesoPermiso(k: string): number {
+    const orden: Record<string, number> = { supervisor: 40, administrator: 30, admin: 30, operator: 20, user: 10, guest: 5, viewer: 5 };
+    if (orden[k] != null) return orden[k];
+    const n = parseInt(String(k).replace('nivel ', ''), 10);
+    return isNaN(n) ? 0 : n;
+  }
   usuNiveles = computed(() => {
     const m = new Map<string, number>();
-    for (const x of this.usu()?.usuarios || []) { const n = String(x.privilegio ?? '—'); m.set(n, (m.get(n) || 0) + 1); }
-    return [...m.entries()].map(([nivel, cant]) => ({ nivel, cant })).sort((a, b) => (+b.nivel || -1) - (+a.nivel || -1));
+    for (const x of this.usu()?.usuarios || []) { const n = this.clavePermiso(x); m.set(n, (m.get(n) || 0) + 1); }
+    return [...m.entries()].map(([nivel, cant]) => ({ nivel, cant })).sort((a, b) => this.pesoPermiso(b.nivel) - this.pesoPermiso(a.nivel));
   });
+  rolTxt(k: string): string {
+    const t: Record<string, string> = { supervisor: 'Supervisor', administrator: 'Administrador', admin: 'Administrador', operator: 'Operador', guest: 'Invitado', user: 'Usuario', viewer: 'Solo ver', '—': 'Sin dato' };
+    return t[k] || (String(k).startsWith('nivel ') ? 'Nivel ' + String(k).slice(6) : k);
+  }
+  rolAyuda(r: string): string {
+    return r === 'supervisor' ? 'Supervisor: es el permiso que tiene vsistemas, con el que el NOC configura la OLT (enganchar, planes, guardar).'
+      : r === 'administrator' ? 'Administrador. Lo que permite exactamente lo dice la OLT con «username … privilege ?».'
+      : 'Permiso de la OLT: ' + r;
+  }
   /** Usuarios filtrados, de mayor a menor nivel y luego por nombre. */
   usuLista = computed(() => {
     const q = this.usuQ().trim().toLowerCase(), n = this.usuNivel();
     return [...(this.usu()?.usuarios || [])]
-      .filter((x: any) => (!q || String(x.usuario).toLowerCase().includes(q)) && (n === null || String(x.privilegio ?? '—') === n))
-      .sort((a: any, b: any) => (+b.privilegio || 0) - (+a.privilegio || 0) || String(a.usuario).localeCompare(String(b.usuario)));
+      .filter((x: any) => (!q || String(x.usuario).toLowerCase().includes(q)) && (n === null || this.clavePermiso(x) === n))
+      .sort((a: any, b: any) => this.pesoPermiso(this.clavePermiso(b)) - this.pesoPermiso(this.clavePermiso(a)) || String(a.usuario).localeCompare(String(b.usuario)));
   });
-  nivelClase(p: any) { const n = +p || 0; return n >= 15 ? 'alto' : n >= 5 ? 'medio' : 'bajo'; }
+  nivelClase(x: any) { const n = this.pesoPermiso(this.clavePermiso(x)); return n >= 15 ? 'alto' : n >= 5 ? 'medio' : 'bajo'; }
   irTab(t: Tab) { this.tab.set(t); if (t === 'usuarios') this.cargarUsuarios(); if (t === 'sesiones') this.cargarSesiones(); if (t === 'planes' && !this.pl()) this.cargarPlanes(); }
   cargarUsuarios() {
     const id = this.oltId();
     if (!id) return;
     this.usuCargando.set(true); this.usuError.set('');
     this.api.oltcUsuarios(id).subscribe({
-      next: (r) => { this.usuCargando.set(false); this.usu.set(r); },
+      next: (r) => { this.usuCargando.set(false); if (this.oltId() === id) this.usu.set(r); },   // si ya cambió de OLT, se descarta
       error: (e: any) => { this.usuCargando.set(false); this.usu.set(null); this.usuError.set(e?.message || 'No se pudo leer la OLT.'); },
     });
   }
@@ -1360,7 +1432,7 @@ export class OltConfig {
   ses = signal<any>(null);
   sesCargando = signal(false);
   sesError = signal('');
-  colgadas = computed(() => (this.ses()?.sesiones || []).filter((r: any) => r.idleSeg > 900 && !r.yo).length);
+  colgadas = computed(() => (this.ses()?.sesiones || []).filter((r: any) => r.idleSeg > 900 && !r.yo && !r.consola).length);
   cargarSesiones() {
     const id = this.oltId();
     if (!id) return;
@@ -1484,7 +1556,68 @@ export class OltConfig {
     if (c === 'GUARDADO' || c === 'REAPLICAR') return { k: 'auto', t: 'NOC' };
     return { k: 'noc', t: 'NOC' };
   }
-  logAbierto = signal<number | null>(null);
+  logAbierto = signal<any>(null);
+
+  // ---- historial: filtros, agrupar la terminal y ver más ----
+  readonly filtrosHist = [
+    { id: 'todos', t: 'Todos' }, { id: 'app', t: 'App/ERP' }, { id: 'noc', t: 'NOC' }, { id: 'term', t: 'Terminal' },
+  ];
+  histFiltro = signal('todos');
+  histQ = signal('');
+  histLimite = signal(100);
+  histCargando = signal(false);
+  private esTerminal(l: any) { return String(l?.template_code || '') === 'TERMINAL'; }
+  private tipoHist(l: any): string { return this.esTerminal(l) ? 'term' : this.origen(l).k === 'app' ? 'app' : 'noc'; }
+  cuentaHist(id: string): number { return id === 'todos' ? this.logs().length : this.logs().filter((l) => this.tipoHist(l) === id).length; }
+  /**
+   * Filas a mostrar. Lo que una persona teclea en la terminal se guarda línea por línea: seguidas
+   * del mismo usuario (sin pausas de más de 15 min) se juntan en UNA fila "Terminal · N comandos".
+   */
+  logsVista = computed<any[]>(() => {
+    const f = this.histFiltro(), q = this.histQ().trim().toLowerCase();
+    const lista = this.logs().filter((l) => (f === 'todos' || this.tipoHist(l) === f)
+      && (!q || String(l.executed_by || '').toLowerCase().includes(q) || String(l.commands_sent || '').toLowerCase().includes(q)
+          || this.accionTxt(l).toLowerCase().includes(q)));
+    const out: any[] = [];
+    for (const l of lista) {
+      const ult = out[out.length - 1];
+      const t = new Date(l.created_at).getTime();
+      if (this.esTerminal(l) && ult?.cmds && ult.usuario === (l.executed_by || '') && ult.tMin - t < 15 * 60000) {
+        ult.cmds.unshift({ t: l.created_at, c: String(l.commands_sent || '').trim() });
+        ult.tMin = t; ult.ok = ult.ok && l.status === 'ok';
+        ult.titulo = 'Terminal · ' + ult.cmds.length + ' comandos';
+        continue;
+      }
+      if (this.esTerminal(l)) {
+        out.push({ id: 't' + l.id, hora: l.created_at, tMin: t, usuario: l.executed_by || '', origen: { k: 'noc', t: 'NOC' },
+          titulo: 'Terminal · 1 comando', detalle: String(l.commands_sent || '').trim(), ok: l.status === 'ok',
+          cmds: [{ t: l.created_at, c: String(l.commands_sent || '').trim() }] });
+      } else {
+        out.push({ id: l.id, hora: l.created_at, usuario: l.executed_by || '', origen: this.origen(l), titulo: this.accionTxt(l),
+          detalle: '', ok: l.status === 'ok', l });
+      }
+    }
+    // En la fila de la terminal se ve el último comando tecleado.
+    for (const g of out) if (g.cmds) g.detalle = g.cmds[g.cmds.length - 1].c;
+    return out;
+  });
+  /** "alexander_cholango (bryan_herrera)" = la persona y, entre paréntesis, la cuenta del sistema que la trajo. */
+  persona(u: string): { quien: string; via: string } | null {
+    const t = String(u || '').trim();
+    if (!t) return null;
+    const m = t.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+    return m ? { quien: m[1], via: m[2] } : { quien: t, via: '' };
+  }
+  horaCorta(t: string) { const d = new Date(t); return isNaN(+d) ? '' : d.toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }
+  verMasHist() {
+    const id = this.oltId();
+    this.histLimite.update((v) => v + 200);
+    this.histCargando.set(true);
+    this.api.oltcLogs(id || undefined, this.histLimite()).subscribe({
+      next: (l) => { this.histCargando.set(false); this.logs.set(l || []); },
+      error: () => this.histCargando.set(false),
+    });
+  }
 
   // cambios sin guardar (bitácora de la OLT)
   sg = signal<{ ultimoGuardado: string | null; cambios: number; filas: any[] } | null>(null);
@@ -1522,8 +1655,18 @@ export class OltConfig {
     this.tarjetasMsg.set(null); this.botones.set([]); this.logs.set([]); this.familia.set(null);
     this.sg.set(null); this.sel.set(new Set()); this.sgPrevia.set(null); this.sgResultado.set(null);
     this.slotFiltro.set(null);
+    // Lo de la OLT anterior no se puede quedar en pantalla (usuarios, sesiones, planes, resultados).
+    this.usu.set(null); this.usuRes.set(null); this.usuError.set(''); this.usuConfirmar.set(false); this.usuBorrando.set('');
+    this.ses.set(null); this.sesError.set('');
+    this.pl.set(null); this.plError.set(''); this.plRes.set(null); this.plForm.set(null); this.plBorrar.set(null);
+    this.logAbierto.set(null); this.histLimite.set(100);
     if (!id) return;
     this.recargar(false);
+    // La pestaña abierta se vuelve a leer para la OLT nueva.
+    const t = this.tab();
+    if (t === 'usuarios') this.cargarUsuarios();
+    else if (t === 'sesiones') this.cargarSesiones();
+    else if (t === 'planes') this.cargarPlanes();
     this.api.oltcBotoneraOlt(id, 'olt').subscribe({
       next: (r) => { this.botones.set(r?.botones || []); this.familia.set(r?.olt?.familia || null); },
       error: () => {},
@@ -1615,7 +1758,7 @@ export class OltConfig {
 
   loadLogs() {
     const id = this.oltId();
-    this.api.oltcLogs(id || undefined).subscribe({ next: (l) => this.logs.set(l || []), error: () => {} });
+    this.api.oltcLogs(id || undefined, this.histLimite()).subscribe({ next: (l) => this.logs.set(l || []), error: () => {} });
   }
 
   // ---------------- datos derivados ----------------
@@ -1836,7 +1979,8 @@ export class OltConfig {
   }
   viejo(t: string | null | undefined): boolean {
     if (!t) return true;
-    const lim = Math.max(900, 3 * (Number(this.olt()?.snmpPollSeconds) || 300)) * 1000;
+    // 30 min mínimo: el NOC turna las OLT y una vuelta normal puede pasar de 15 min sin ser una falla.
+    const lim = Math.max(1800, 3 * (Number(this.olt()?.snmpPollSeconds) || 300)) * 1000;
     return Date.now() - new Date(t).getTime() > lim;
   }
   hace(t: string | null | undefined): string {
